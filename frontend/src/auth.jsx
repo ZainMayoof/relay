@@ -19,7 +19,7 @@ export function AuthProvider({ children }) {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; setUnauthorizedHandler(() => {}); };
   }, [version]);
-  return <AuthContext.Provider value={{ user, setUser, loading, error, retry: () => setVersion(v => v + 1) }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, setUser: next => { setError(null); setUser(next); }, loading, error, retry: () => setVersion(v => v + 1) }}>{children}</AuthContext.Provider>;
 }
 export function Guard({ allowed = roles }) {
   const { user, loading, error, retry } = useAuth();
