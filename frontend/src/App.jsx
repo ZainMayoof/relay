@@ -4,6 +4,8 @@ import { AuthProvider, Guard, Login, useAuth } from './auth.jsx';
 import { api } from './api.js';
 import { home, label } from './domain.js';
 import { ErrorMessage, RouteFocus } from './ui.jsx';
+import { BorrowerHome, Catalog, RequestWizard } from './borrower.jsx';
+import { Requests, RequestDetail } from './requests.jsx';
 const navigation = {
   borrower: [['Home', '/borrower'], ['Equipment', '/catalog'], ['My requests', '/my-requests']],
   staff: [['Overview', '/staff'], ['Requests', '/requests'], ['Inventory', '/inventory'], ['Equipment', '/equipment']],
@@ -21,5 +23,5 @@ function Layout() {
 }
 function Index() { const { user } = useAuth(); return <Navigate to={home(user.role)} replace/>; }
 export function App() {
-  return <AuthProvider><Routes><Route path="/login" element={<Login/>}/><Route element={<Guard/>}><Route element={<Layout/>}><Route index element={<Index/>}/><Route path="*" element={<div className="empty"><h1>Page not found</h1><Link to="/">Return home</Link></div>}/></Route></Route></Routes></AuthProvider>;
+  return <AuthProvider><Routes><Route path="/login" element={<Login/>}/><Route element={<Guard/>}><Route element={<Layout/>}><Route index element={<Index/>}/><Route element={<Guard allowed={["borrower"]}/>}><Route path="/borrower" element={<BorrowerHome/>}/><Route path="/catalog" element={<Catalog/>}/><Route path="/request/new" element={<RequestWizard/>}/><Route path="/my-requests" element={<Requests/>}/><Route path="/my-requests/:id" element={<RequestDetail/>}/></Route><Route path="*" element={<div className="empty"><h1>Page not found</h1><Link to="/">Return home</Link></div>}/></Route></Route></Routes></AuthProvider>;
 }
