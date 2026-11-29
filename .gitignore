@@ -9,3 +9,5 @@ backend/deploy/certs/
 backend/deploy/logs/
 *.key
 backend/deploy/temp/
+
+backend/deploy/gui.generated.conf

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 export function useResource(loader, dependencies = []) {
   const [version, setVersion] = useState(0);
@@ -26,7 +26,8 @@ export function PageTitle({ eyebrow, title, description, children }) {
   return <div className="page-title"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="muted">{description}</p>}</div><div className="actions">{children}</div></div>;
 }
 export function Field({ label, children, hint }) {
-  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+  const id = useId();
+  return <div className="field"><label htmlFor={id}>{label}</label>{Children.map(children, child => isValidElement(child) && ['input','select','textarea'].includes(child.type) ? cloneElement(child, { id, 'aria-describedby': hint ? id + '-hint' : undefined }) : child)}{hint && <small id={id + '-hint'}>{hint}</small>}</div>;
 }
 export function Empty({ title = 'No records found', children }) {
   return <div className="empty"><h3>{title}</h3>{children && <p className="muted">{children}</p>}</div>;
