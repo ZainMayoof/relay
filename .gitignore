@@ -9,3 +9,10 @@ backend/deploy/certs/
 backend/deploy/logs/
 *.key
 backend/deploy/temp/
+
+# Postman environment holds passwords
+postman/*.postman_environment.json
+postman/results/
+
+# DB dumps
+backups/
