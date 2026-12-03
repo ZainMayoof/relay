@@ -1,0 +1,2379 @@
+{
+  "info": {
+    "name": "Relay 6.4 Transactions, Concurrency, Availability (TC05-TC07)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Origin', value: pm.environment.get('origin') });",
+          "const tag = (pm.info.requestName.match(/\\[([A-Za-z0-9]+)\\]/) || [])[1];",
+          "if (tag && tag !== 'none') pm.request.headers.upsert({ key: 'Cookie', value: pm.environment.get(tag + 'Cookie') });",
+          "if (pm.info.requestName === 'Login admin') pm.environment.set('run', Date.now().toString());",
+          "const now = new Date();",
+          "pm.environment.set('today', now.toISOString().slice(0, 10));",
+          "pm.environment.set('tomorrow', new Date(now.getTime() + 86400000).toISOString().slice(0, 10));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup (run first, in order)",
+      "item": [
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const cookie = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).find(v => v.startsWith('__Host-relay='));",
+                  "  pm.test('session cookie issued', () => pm.expect(cookie).to.be.a('string'));",
+                  "  const who = pm.info.requestName.replace('Login ', '');",
+                  "  if (cookie) pm.environment.set(who + 'Cookie', cookie.split(';')[0]);",
+                  "  pm.environment.set(who + 'Id', pm.response.json()._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup: staff user [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201 or 409', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"staff user\",\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"{{staffPassword}}\",\n  \"role\": \"staff\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup: staff2 user [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201 or 409', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"staff2 user\",\n  \"email\": \"relay.test.staff2@example.com\",\n  \"password\": \"{{staffPassword}}\",\n  \"role\": \"staff\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup: borrower user [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201 or 409', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"borrower user\",\n  \"email\": \"{{borrowerEmail}}\",\n  \"password\": \"{{borrowerPassword}}\",\n  \"role\": \"borrower\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup: borrower2 user [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201 or 409', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"borrower2 user\",\n  \"email\": \"relay.test.borrower2@example.com\",\n  \"password\": \"{{borrowerPassword}}\",\n  \"role\": \"borrower\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const cookie = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).find(v => v.startsWith('__Host-relay='));",
+                  "  pm.test('session cookie issued', () => pm.expect(cookie).to.be.a('string'));",
+                  "  const who = pm.info.requestName.replace('Login ', '');",
+                  "  if (cookie) pm.environment.set(who + 'Cookie', cookie.split(';')[0]);",
+                  "  pm.environment.set(who + 'Id', pm.response.json()._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"{{staffPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login staff2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const cookie = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).find(v => v.startsWith('__Host-relay='));",
+                  "  pm.test('session cookie issued', () => pm.expect(cookie).to.be.a('string'));",
+                  "  const who = pm.info.requestName.replace('Login ', '');",
+                  "  if (cookie) pm.environment.set(who + 'Cookie', cookie.split(';')[0]);",
+                  "  pm.environment.set(who + 'Id', pm.response.json()._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"relay.test.staff2@example.com\",\n  \"password\": \"{{staffPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login borrower",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const cookie = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).find(v => v.startsWith('__Host-relay='));",
+                  "  pm.test('session cookie issued', () => pm.expect(cookie).to.be.a('string'));",
+                  "  const who = pm.info.requestName.replace('Login ', '');",
+                  "  if (cookie) pm.environment.set(who + 'Cookie', cookie.split(';')[0]);",
+                  "  pm.environment.set(who + 'Id', pm.response.json()._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{borrowerEmail}}\",\n  \"password\": \"{{borrowerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login borrower2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const cookie = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value).find(v => v.startsWith('__Host-relay='));",
+                  "  pm.test('session cookie issued', () => pm.expect(cookie).to.be.a('string'));",
+                  "  const who = pm.info.requestName.replace('Login ', '');",
+                  "  if (cookie) pm.environment.set(who + 'Cookie', cookie.split(';')[0]);",
+                  "  pm.environment.set(who + 'Id', pm.response.json()._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"relay.test.borrower2@example.com\",\n  \"password\": \"{{borrowerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Table 6.7 - TC05 Transactions on Atlas (Figures 6.10, 6.11)",
+      "item": [
+        {
+          "name": "TC05-01 setup: create type [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc5Type', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC05-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-01 setup: create unit [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc5Type}}\",\n  \"assetTag\": \"TC05-{{run}}-001\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-01 setup: submit request [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc5Req', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc5Type}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"startDate\": \"2027-04-01\",\n  \"endDate\": \"2027-04-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-01 approve a satisfiable request [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const j = pm.response.json();",
+                  "pm.test('request approved', () => pm.expect(j.status).to.eql('approved'));",
+                  "pm.test('reviewedBy is the acting staff user', () => pm.expect(j.reviewedBy).to.eql(pm.environment.get('staffId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc5Req}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc5Req}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-01 audit: request approved by the same staff user [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const items = pm.response.json().items;",
+                  "pm.test('approved event written by the staff user', () => pm.expect(items.some(e => e.action === 'approved' && e.actorId === pm.environment.get('staffId'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events?entityType=borrowRequests&entityId={{tc5Req}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ],
+              "query": [
+                {
+                  "key": "entityType",
+                  "value": "borrowRequests"
+                },
+                {
+                  "key": "entityId",
+                  "value": "{{tc5Req}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-01 audit: allocated event for the reservation [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('an allocated event exists for this staff user', () => pm.expect(pm.response.json().items.some(e => e.action === 'allocated')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events?entityType=reservations&actorId={{staffId}}&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ],
+              "query": [
+                {
+                  "key": "entityType",
+                  "value": "reservations"
+                },
+                {
+                  "key": "actorId",
+                  "value": "{{staffId}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-01 one active reservation: availability is now 0 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 0', () => pm.expect(pm.response.json().availableCount).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc5Type}}/availability?startDate=2027-04-01&endDate=2027-04-02",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc5Type}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-04-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-04-02"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02 setup: type A with one unit [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc5A', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC05-A-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-02 setup: unit for type A [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc5A}}\",\n  \"assetTag\": \"TC05A-{{run}}-001\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-02 setup: type B with no units [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc5B', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC05-B-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-02 setup: request for A and B [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc5Req2', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc5A}}\",\n      \"quantity\": 1\n    },\n    {\n      \"equipmentTypeId\": \"{{tc5B}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"startDate\": \"2027-04-10\",\n  \"endDate\": \"2027-04-11\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC05-02d setup: audit events for the request before [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.environment.set('tc5AuditBefore', String(pm.response.json().items.length));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events?entityId={{tc5Req2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ],
+              "query": [
+                {
+                  "key": "entityId",
+                  "value": "{{tc5Req2}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02e setup: availability of A before [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.environment.set('tc5AvailBefore', String(pm.response.json().availableCount));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc5A}}/availability?startDate=2027-04-10&endDate=2027-04-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc5A}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-04-10"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-04-11"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02a approve A and B: insufficient equipment [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 409', () => pm.expect([409]).to.include(pm.response.code));",
+                  "pm.test('message is \"Insufficient available equipment\"', () => pm.expect(pm.response.json().error.message).to.eql('Insufficient available equipment'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc5Req2}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc5Req2}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02b request status afterwards: still pending [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json().items.find(i => i._id === pm.environment.get('tc5Req2'));",
+                  "pm.test('request found and still pending', () => { pm.expect(r).to.be.an('object'); pm.expect(r.status).to.eql('pending'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/mine?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02d auditEvents unchanged for the request [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('same number of audit events as before the approval', () => pm.expect(String(pm.response.json().items.length)).to.eql(pm.environment.get('tc5AuditBefore')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events?entityId={{tc5Req2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ],
+              "query": [
+                {
+                  "key": "entityId",
+                  "value": "{{tc5Req2}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC05-02e availability of A afterwards: unchanged [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availability unchanged', () => pm.expect(String(pm.response.json().availableCount)).to.eql(pm.environment.get('tc5AvailBefore')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc5A}}/availability?startDate=2027-04-10&endDate=2027-04-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc5A}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-04-10"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-04-11"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Table 6.8 - TC06 Concurrency on Atlas: C1 and C2 (Figure 6.12)",
+      "item": [
+        {
+          "name": "C1 two requests same dates, 2 units, two staff approve at once (5 rounds) [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const base = pm.environment.get('baseUrl'), origin = pm.environment.get('origin'), run = pm.environment.get('run');",
+                  "const call = (method, path, who, body) => new Promise(resolve => {",
+                  "  const header = { Origin: origin, Cookie: pm.environment.get(who + 'Cookie') };",
+                  "  if (body) header['Content-Type'] = 'application/json';",
+                  "  pm.sendRequest({ url: base + path, method, header, body: body ? { mode: 'raw', raw: JSON.stringify(body) } : undefined },",
+                  "    (err, res) => resolve({ code: res ? res.code : 0, json: () => { try { return res.json(); } catch (e) { return {}; } } }));",
+                  "});",
+                  "const ROUNDS = 5, outcomes = [];",
+                  "(async () => {",
+                  "for (let r = 0; r < ROUNDS; r++) {",
+                  "  const t = (await call('POST', '/equipment-types', 'staff', { name: 'TEST-C1-' + run + '-' + r, category: 'Test' })).json()._id;",
+                  "  for (let i = 0; i < 2; i++) await call('POST', '/equipment-units', 'staff', { equipmentTypeId: t, assetTag: 'C1-' + run + '-' + r + '-' + i, condition: 'good', serviceStatus: 'active' });",
+                  "  const body = { items: [{ equipmentTypeId: t, quantity: 1 }], startDate: '2027-06-01', endDate: '2027-06-02' };",
+                  "  const a = (await call('POST', '/requests', 'borrower', body)).json()._id;",
+                  "  const b = (await call('POST', '/requests', 'borrower2', body)).json()._id;",
+                  "  const [ra, rb] = await Promise.all([call('POST', '/requests/' + a + '/approve', 'staff'), call('POST', '/requests/' + b + '/approve', 'staff2')]);",
+                  "  outcomes.push([ra.code, rb.code].sort());",
+                  "}",
+                  "console.log('C1 round outcomes (sorted status pairs):', JSON.stringify(outcomes));",
+                  "pm.test('C1: all ' + ROUNDS + ' rounds gave 200 + 200', () => outcomes.forEach(o => pm.expect(o).to.eql([200,200])));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "C2 same, but only 1 unit: one 200, one 409 (5 rounds) [admin]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const base = pm.environment.get('baseUrl'), origin = pm.environment.get('origin'), run = pm.environment.get('run');",
+                  "const call = (method, path, who, body) => new Promise(resolve => {",
+                  "  const header = { Origin: origin, Cookie: pm.environment.get(who + 'Cookie') };",
+                  "  if (body) header['Content-Type'] = 'application/json';",
+                  "  pm.sendRequest({ url: base + path, method, header, body: body ? { mode: 'raw', raw: JSON.stringify(body) } : undefined },",
+                  "    (err, res) => resolve({ code: res ? res.code : 0, json: () => { try { return res.json(); } catch (e) { return {}; } } }));",
+                  "});",
+                  "const ROUNDS = 5, outcomes = [];",
+                  "(async () => {",
+                  "for (let r = 0; r < ROUNDS; r++) {",
+                  "  const t = (await call('POST', '/equipment-types', 'staff', { name: 'TEST-C2-' + run + '-' + r, category: 'Test' })).json()._id;",
+                  "  for (let i = 0; i < 1; i++) await call('POST', '/equipment-units', 'staff', { equipmentTypeId: t, assetTag: 'C2-' + run + '-' + r + '-' + i, condition: 'good', serviceStatus: 'active' });",
+                  "  const body = { items: [{ equipmentTypeId: t, quantity: 1 }], startDate: '2027-06-01', endDate: '2027-06-02' };",
+                  "  const a = (await call('POST', '/requests', 'borrower', body)).json()._id;",
+                  "  const b = (await call('POST', '/requests', 'borrower2', body)).json()._id;",
+                  "  const [ra, rb] = await Promise.all([call('POST', '/requests/' + a + '/approve', 'staff'), call('POST', '/requests/' + b + '/approve', 'staff2')]);",
+                  "  outcomes.push([ra.code, rb.code].sort());",
+                  "}",
+                  "console.log('C2 round outcomes (sorted status pairs):', JSON.stringify(outcomes));",
+                  "pm.test('C2: all ' + ROUNDS + ' rounds gave 200 + 409', () => outcomes.forEach(o => pm.expect(o).to.eql([200,409])));",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Table 6.9 - TC07 Equipment availability",
+      "item": [
+        {
+          "name": "TC07 setup: type with five units [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7T', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC07-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07 setup: unit 1 good, active [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7U1', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7T}}\",\n  \"assetTag\": \"TC07-{{run}}-1\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07 setup: unit 2 fair, active [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7U2', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7T}}\",\n  \"assetTag\": \"TC07-{{run}}-2\",\n  \"condition\": \"fair\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07 setup: unit 3 maintenance [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7T}}\",\n  \"assetTag\": \"TC07-{{run}}-3\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07 setup: unit 4 retired [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7T}}\",\n  \"assetTag\": \"TC07-{{run}}-4\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"retired\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07 setup: unit 5 damaged [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7T}}\",\n  \"assetTag\": \"TC07-{{run}}-5\",\n  \"condition\": \"damaged\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-01 only eligible units counted (1 to 2 March) [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 2', () => pm.expect(pm.response.json().availableCount).to.eql(2));",
+                  "pm.test('advisory true', () => pm.expect(pm.response.json().advisory).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7T}}/availability?startDate=2027-03-01&endDate=2027-03-02",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7T}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-03-02"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-02 setup: request quantity 3 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7Over', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc7T}}\",\n      \"quantity\": 3\n    }\n  ],\n  \"startDate\": \"2027-03-01\",\n  \"endDate\": \"2027-03-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-02 over-request is refused on approval [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 409', () => pm.expect([409]).to.include(pm.response.code));",
+                  "pm.test('message is \"Insufficient available equipment\"', () => pm.expect(pm.response.json().error.message).to.eql('Insufficient available equipment'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc7Over}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc7Over}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-02 nothing reserved: availability still 2 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 2', () => pm.expect(pm.response.json().availableCount).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7T}}/availability?startDate=2027-03-01&endDate=2027-03-02",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7T}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-03-02"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-03 setup: request quantity 1 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7Req', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc7T}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"startDate\": \"2027-03-01\",\n  \"endDate\": \"2027-03-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-03 approval succeeds [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc7Req}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc7Req}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-03 approval reduces availability to 1 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 1', () => pm.expect(pm.response.json().availableCount).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7T}}/availability?startDate=2027-03-01&endDate=2027-03-02",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7T}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-03-02"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-04 other dates unaffected (10 to 11 March) [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 2', () => pm.expect(pm.response.json().availableCount).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7T}}/availability?startDate=2027-03-10&endDate=2027-03-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7T}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-03-10"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-03-11"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-05 reserved unit cannot go to maintenance [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units/{{tc7U1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units",
+                "{{tc7U1}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceStatus\": \"maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-06 free unit can go to maintenance [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units/{{tc7U2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units",
+                "{{tc7U2}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serviceStatus\": \"maintenance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-06 availability afterwards is 0 [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 0', () => pm.expect(pm.response.json().availableCount).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7T}}/availability?startDate=2027-03-01&endDate=2027-03-02",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7T}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2027-03-02"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-07 setup: empty type [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7Empty', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC07-EMPTY-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-07 set the empty type to inactive [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7Empty}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7Empty}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-07 request for the inactive type is refused [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc7Empty}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"startDate\": \"2027-03-01\",\n  \"endDate\": \"2027-03-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-08 setup: type with two units [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7C', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"TEST-TC07C-{{run}}\",\n  \"category\": \"Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-08 setup: unit 1 [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7C}}\",\n  \"assetTag\": \"TC07C-{{run}}-1\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-08 setup: unit 2 [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-units",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-units"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipmentTypeId\": \"{{tc7C}}\",\n  \"assetTag\": \"TC07C-{{run}}-2\",\n  \"condition\": \"good\",\n  \"serviceStatus\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-08 availability before, today to tomorrow [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount 2', () => pm.expect(pm.response.json().availableCount).to.eql(2));",
+                  "pm.environment.set('tc7Before', String(pm.response.json().availableCount));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7C}}/availability?startDate={{today}}&endDate={{tomorrow}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7C}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "endDate",
+                  "value": "{{tomorrow}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-08 setup: request today to tomorrow [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) pm.environment.set('tc7CReq', pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"equipmentTypeId\": \"{{tc7C}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"startDate\": \"{{today}}\",\n  \"endDate\": \"{{tomorrow}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TC07-08 setup: approve [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc7CReq}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc7CReq}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-08 check out the request [staff]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/{{tc7CReq}}/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "{{tc7CReq}}",
+                "checkout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC07-08 availability drops by one after checkout [borrower]",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.cookies.jar().clear(pm.request.url, function () {});",
+                  "pm.test('status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "pm.test('availableCount dropped by one', () => pm.expect(pm.response.json().availableCount).to.eql(Number(pm.environment.get('tc7Before')) - 1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipment-types/{{tc7C}}/availability?startDate={{today}}&endDate={{tomorrow}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipment-types",
+                "{{tc7C}}",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "endDate",
+                  "value": "{{tomorrow}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
