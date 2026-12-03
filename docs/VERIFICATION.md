@@ -31,3 +31,11 @@ These are unedited captures made by `frontend/e2e/workflow.mjs`. They show synth
 Neither checkout had a configured backend `.env`. The owner subsequently supplied database access details, which were used only in the connection-check process environment, never saved. The read-only Atlas check failed with MongoServerSelectionError and TLS internal alerts from all three discovered servers, before authentication could be verified. No live account login or live-data mutations were attempted. Atlas network access and the local network/TLS path need checking; the exact cause is not established. No records were deleted or cleaned. mongodump/mongorestore were not available on PATH, so the earlier reported backup restoration was not independently repeated. OS certificate trust and the deployed HTTPS proxy still need verification on the configured installation. Automated browser coverage is one representative happy path plus access checks, not every UI error state.
 
 The Postman template retains blank account fields and marks every password field secret. No credential values were found in that template. Previous reports were preserved separately and no final report was written.
+
+## Live Atlas follow-up — 3 December 2026
+
+After the owner added the current IP and supplied corrected database credentials, authenticated Atlas connection and all six required collections passed. Credentials were used only in the process environment.
+
+Counts: users 31; equipmentTypes 103; equipmentUnits 233; borrowRequests 130; reservations 76; auditEvents 614 (1,187 documents total). All six validators exist. All existing documents passed their collection validator. Checked unit-to-type, request-to-borrower, request-item-to-type, reservation-to-request/unit and audit-to-actor references: zero missing references. Active reservation day overlap check: zero conflicts. The unique partial equipmentUnitId/reservedDays index is present. These are read-only checks, not a consistent point-in-time backup or exhaustive semantic audit.
+
+The earlier TLS/authentication blocker above is resolved. No live records were changed. Live Relay account login, deployed HTTPS browser verification and a fresh backup/restore run remain outstanding; database credentials do not authenticate Relay application users.
