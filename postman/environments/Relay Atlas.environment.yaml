@@ -1,18 +1,21 @@
 name: Relay Atlas
 values:
   - key: baseUrl
-    value: ''
+    value: 'https://localhost'
   - key: origin
-    value: ''
+    value: 'https://localhost'
   - key: adminEmail
     value: ''
   - key: adminPassword
+    value: ''
     secret: true
   - key: staffEmail
     value: ''
   - key: staffPassword
     value: ''
+    secret: true
   - key: borrowerEmail
     value: ''
   - key: borrowerPassword
     value: ''
+    secret: true

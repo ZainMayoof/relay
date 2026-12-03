@@ -1,7 +1,7 @@
 name: frontend
 on:
   push:
-    branches: [feature/gui]
+    branches: [main, feature/gui, 'integration/**']
     paths: ['frontend/**', '.github/workflows/frontend.yml']
   pull_request:
     paths: ['frontend/**', '.github/workflows/frontend.yml']

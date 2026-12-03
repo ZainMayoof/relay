@@ -125,3 +125,7 @@ Run this explicitly once. Do not put a password directly in shell history or a s
 Start Express and Nginx using the local HTTPS instructions. Open https://localhost/api-docs, execute POST /api/auth/login with the new email/password, then execute GET /api/auth/me. The browser manages the HttpOnly cookie; leave cookieAuth Authorize empty. Use POST /api/users as this admin to create staff and borrower accounts. Do not use seeded placeholder credentials. Avoid saving passwords in Swagger examples or screenshots.
 
 The bootstrap changes are tested only against disposable MongoDB. No live Atlas records or references were inspected or changed by this work.
+
+## December integration verification
+
+See [the integration verification record](../docs/VERIFICATION.md) for the rerun of all 43 backend tests, 18 frontend tests, and actual HTTPS browser workflow. Earlier results and limitations above are retained as historical records.

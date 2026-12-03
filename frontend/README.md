@@ -72,3 +72,7 @@ Open https://localhost. Stop this GUI proxy with `nginx -p $proxyRoot -c gui.gen
 Vite setup: https://vite.dev/guide/
 React Router declarative routing: https://reactrouter.com/start/declarative/installation
 API authority: backend/src routes, services and validation at the base commit above.
+
+## Final integration
+
+The current setup and verification entry points are the [root README](../README.md) and [integration verification](../docs/VERIFICATION.md). Use `prepare-proxy.ps1 -NginxHome <installed-folder>` instead of the earlier manual MIME-path replacement above. It handles installations exposed through WinGet links. Real attributed component reference photos replace the lab-photo placeholder; no DLAB photograph is claimed. The original branch notes and earlier testing limits above describe the November checkpoint.
