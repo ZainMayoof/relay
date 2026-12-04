@@ -39,7 +39,9 @@ export const photos = {
   "MB102 Breadboard Power Supply": { file: "mb102-breadboard-power-supply.png" },
   "5V DC Power Adapter": { file: "5v-dc-power-adapter.png" },
   "LM2596 DC-DC Buck Converter": { file: "lm2596-dc-dc-buck-converter.png" },
-  "USB Power Bank": { file: "usb-power-bank.png" }
+  "USB Power Bank": { file: "usb-power-bank.png" },
+  "HC-SR501 Motion Sensor": { file: "hc-sr501-motion-sensor.png" }
+
 };
 export function EquipmentPhoto({ name }) {
   const photo = photos[name];
