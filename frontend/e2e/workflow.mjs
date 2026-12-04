@@ -22,9 +22,9 @@ try {
     users[role] = await fixtureUser(db.db, role);
     await db.db.collection('users').updateOne({ _id: users[role]._id }, { $set: { name: 'Demo ' + role, emailNormalized: role + '@example.test', passwordHash } });
   }
-  for (const name of ['Arduino Uno R3', 'HC-SR04 Ultrasonic Sensor']) {
+  for (const name of ['Arduino Uno R3', 'HC-SR04 Ultrasonic Sensor', 'Raspberry Pi Pico', 'Arduino Mega 2560', 'Raspberry Pi 4']) {
     const { type } = await fixtureEquipment(db.db, 2);
-    await db.db.collection('equipmentTypes').updateOne({ _id: type._id }, { $set: { name, category: name.startsWith('Arduino') ? 'Development boards' : 'Sensors' } });
+    await db.db.collection('equipmentTypes').updateOne({ _id: type._id }, { $set: { name, category: name.startsWith('HC-') ? 'Sensors' : 'Development boards' } });
   }
   const site = express();
   let api;
@@ -61,6 +61,8 @@ try {
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Arduino Uno R3', exact: true })).toBeVisible();
   await expect(page.locator('img').first()).toHaveJSProperty('naturalWidth', 600);
+  for (const image of await page.locator('img').all()) { await image.scrollIntoViewIfNeeded(); await expect(image).toHaveJSProperty('complete', true); assert(await image.evaluate(el => el.naturalWidth > 0)); }
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot('02-catalog');
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

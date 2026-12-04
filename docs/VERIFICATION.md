@@ -39,3 +39,22 @@ After the owner added the current IP and supplied corrected database credentials
 Counts: users 31; equipmentTypes 103; equipmentUnits 233; borrowRequests 130; reservations 76; auditEvents 614 (1,187 documents total). All six validators exist. All existing documents passed their collection validator. Checked unit-to-type, request-to-borrower, request-item-to-type, reservation-to-request/unit and audit-to-actor references: zero missing references. Active reservation day overlap check: zero conflicts. The unique partial equipmentUnitId/reservedDays index is present. These are read-only checks, not a consistent point-in-time backup or exhaustive semantic audit.
 
 The earlier TLS/authentication blocker above is resolved. No live records were changed. Live Relay account login, deployed HTTPS browser verification and a fresh backup/restore run remain outstanding; database credentials do not authenticate Relay application users.
+
+## Requested pictures and test-data cleanup — 4 December 2026
+
+Added unchanged, licensed reference photographs for Raspberry Pi Pico, Arduino Mega 2560 and Raspberry Pi 4. Credits appear on each card and in the photo attribution file. Branding, styling and application behavior remain unchanged. Production build and the isolated HTTPS browser workflow passed with all five available photographs loaded; screenshots were refreshed from the running application.
+
+The owner explicitly requested removal of test-created database records. Before deletion, all six live collections were captured in a snapshot transaction into a private BSON backup, including validators and indexes. The backup was restored into a disposable local MongoDB database: all document digests, validators and indexes matched. This is a custom BSON backup with a separate recovery utility, not a mongodump archive. No backup data or credentials are stored in Git.
+
+Cleanup identified seeded placeholder accounts and named automated-test accounts, equipment types beginning TEST-, and their related records. A single majority-committed transaction compared the data against the backup, deleted the selected records, and checked remaining operational references. It retained the active DLAB administrator, staff and borrower accounts, the original equipment catalog, and their borrowing history. Historical deletion audit events were preserved where their provenance could not be established safely.
+
+| Collection | Before | Removed | Remaining |
+| --- | ---: | ---: | ---: |
+| users | 31 | 28 | 3 |
+| equipmentTypes | 103 | 61 | 42 |
+| equipmentUnits | 233 | 79 | 154 |
+| borrowRequests | 130 | 129 | 1 |
+| reservations | 76 | 75 | 1 |
+| auditEvents | 614 | 599 | 15 |
+
+All six collection validators and indexes remained unchanged. The report was not edited. No full backend test rerun was needed for these photo-only code changes.
