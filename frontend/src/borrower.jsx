@@ -23,42 +23,221 @@ export function Catalog() {
 }
 export function RequestWizard() {
   const state = useResource(signal => equipmentTypes('borrower', signal), []);
-  return <><PageTitle eyebrow="Borrow equipment" title="New request" description="Choose equipment, select dates, check availability, and review."/><Resource state={state}>{types => <Wizard types={types}/>}</Resource></>;
+  const [params] = useSearchParams();
+  return (
+    <>
+      <PageTitle eyebrow="Borrow equipment" title="New request"
+        description="Choose your pickup and return dates to see what you can borrow." />
+      <Resource state={state}>{types => <Wizard key={params.get('equipment')} types={types} />}</Resource>
+    </>
+  );
 }
+
 export function Wizard({ types }) {
   const [params] = useSearchParams();
-  const selected = types.find(t => t._id === params.get('equipment'));
-  const [items, setItems] = useState(selected ? [{ equipmentTypeId: selected._id, quantity: 1 }] : []);
-  const [step, setStep] = useState(0), [search,setSearch] = useState('');
-  const [startDate, setStart] = useState(''), [endDate, setEnd] = useState('');
-  const [availability, setAvailability] = useState(null), [error,setError] = useState(null);
-  const [busy,setBusy] = useState(false), [confirmed,setConfirmed] = useState(false), [result,setResult] = useState(null), [uncertain,setUncertain] = useState(false);
-  function changeItems(next) { setItems(next); setAvailability(null); setConfirmed(false); }
-  async function check() {
-    setBusy(true); setError(null); setAvailability(null);
+  const preferred = types.find(type => type._id === params.get('equipment'));
+  const [items, setItems] = useState(preferred ? [{ equipmentTypeId: preferred._id, quantity: 1 }] : []);
+  const [step, setStep] = useState(0);
+  const [search, setSearch] = useState('');
+  const [startDate, setStart] = useState('');
+  const [endDate, setEnd] = useState('');
+  const [availability, setAvailability] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [result, setResult] = useState(null);
+  const [uncertain, setUncertain] = useState(false);
+  const datesValid = validDates(startDate, endDate);
+  const itemsReady = availability && validItems(items) &&
+    items.every(item => item.quantity <= availability.get(item.equipmentTypeId));
+  const filteredTypes = types.filter(type =>
+    (type.name + ' ' + type.category).toLowerCase().includes(search.trim().toLowerCase()));
+  const name = id => types.find(type => type._id === id)?.name || id;
+
+  function goTo(nextStep) {
+    setError(null);
+    setConfirmed(false);
+    setStep(nextStep);
+  }
+
+  function changeDate(setValue, value) {
+    setValue(value);
+    setAvailability(null);
+    setError(null);
+  }
+
+  async function checkAvailability(event) {
+    event.preventDefault();
+    if (busy || !datesValid) return;
+    setBusy(true);
+    setError(null);
     try {
-      const result = [];
-      // Keep the availability check bounded rather than flooding the API.
-      for (const item of items) result.push(await api('/equipment-types/' + item.equipmentTypeId + '/availability' + query({startDate,endDate})));
-      setAvailability(result); setStep(2);
-    } catch(e) { setError(e); } finally { setBusy(false); }
+      const counts = new Map();
+      const dates = query({ startDate, endDate });
+      // The API checks one equipment type at a time.
+      for (const type of types) {
+        try {
+          const { availableCount } = await api('/equipment-types/' + type._id + '/availability' + dates);
+          counts.set(type._id, availableCount);
+        } catch (error) {
+          if (error.status !== 404) throw error;
+          counts.set(type._id, 0);
+        }
+      }
+      setAvailability(counts);
+      setSearch('');
+      goTo(1);
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
   }
-  async function submit() {
-    if (busy || uncertain || !confirmed || !validItems(items) || !validDates(startDate,endDate)) return;
-    setBusy(true); setError(null);
-    try { setResult(await api('/requests',{method:'POST',body:{items,startDate,endDate}})); }
-    catch(e) { setError(e); if (!e.status || e.status >= 500) setUncertain(true); }
-    finally { setBusy(false); }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || uncertain || !confirmed || !itemsReady || !datesValid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api('/requests', { method: 'POST', body: { items, startDate, endDate } }));
+    } catch (error) {
+      setError(error);
+      if (!error.status || error.status >= 500) setUncertain(true);
+    } finally {
+      setBusy(false);
+    }
   }
-  if (result) return <div className="panel"><p className="eyebrow">Request submitted</p><h2>Ready for staff review</h2><p>Your equipment is reserved only after approval.</p><p className="id">Request {result._id}</p><Link className="button primary" to={'/my-requests/' + result._id}>View request</Link></div>;
-  const name = id => types.find(t => t._id === id)?.name || id;
-  return <><ol className="steps">{['Equipment','Dates','Availability','Review'].map((text,i) => <li key={text} aria-current={step === i ? 'step' : undefined}>{i+1}. {text}</li>)}</ol><div className="split"><section className="panel"><h2>{['Choose equipment','Choose borrowing dates','Check availability','Review your request'][step]}</h2><ErrorMessage error={error}/>
-    {step === 0 && <><Field label="Find equipment"><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search the catalog"/></Field>{types.filter(t => t.name.toLowerCase().includes(search.toLowerCase())).map(t => {
-      const item = items.find(i => i.equipmentTypeId === t._id);
-      return <div className="select-item" key={t._id}><input aria-label={'Select ' + t.name} type="checkbox" checked={!!item} onChange={e=>changeItems(e.target.checked ? [...items,{equipmentTypeId:t._id,quantity:1}] : items.filter(i=>i.equipmentTypeId!==t._id))}/><div><h3>{t.name}</h3><p className="muted">{t.category}</p></div>{item && <Field label="Quantity"><input aria-label={'Quantity for ' + t.name} type="number" min="1" max="2147483647" step="1" value={Number.isNaN(item.quantity) ? '' : item.quantity} onChange={e=>changeItems(items.map(i=>i.equipmentTypeId===t._id?{...i,quantity:e.target.value === '' ? NaN : Number(e.target.value)}:i))}/></Field>}</div>;
-    })}{!types.length && <Empty title="No equipment available"/>}<div className="actions"><button className="primary" disabled={!validItems(items)} onClick={()=>setStep(1)}>Continue</button></div></>}
-    {step === 1 && <><p className="muted">Dates include both the first and last day, in UTC.</p><div className="form-grid"><Field label="Start date"><input type="date" required value={startDate} onChange={e=>{setStart(e.target.value);setAvailability(null);setConfirmed(false);}}/></Field><Field label="End date"><input type="date" required min={startDate || undefined} value={endDate} onChange={e=>{setEnd(e.target.value);setAvailability(null);setConfirmed(false);}}/></Field></div>{startDate && endDate && !validDates(startDate,endDate) && <ErrorMessage error="Enter valid dates with the end on or after the start."/>}<div className="actions"><button disabled={busy} onClick={()=>setStep(0)}>Back</button><button className="primary" disabled={busy || !validDates(startDate,endDate)} onClick={check}>{busy?'Checking…':'Check availability'}</button></div></>}
-    {step === 2 && <><p className="notice">Availability is advisory and can change. Staff approval allocates equipment; submitting a request does not reserve it.</p><ul className="review-list">{items.map(i => <li key={i.equipmentTypeId}><span>{name(i.equipmentTypeId)}<small className="muted"> · Requested: {i.quantity}</small></span><span>{availability?.find(a=>a.equipmentTypeId===i.equipmentTypeId)?.availableCount ?? '—'} available</span></li>)}</ul>{items.some(i=>(availability?.find(a=>a.equipmentTypeId===i.equipmentTypeId)?.availableCount ?? 0)<i.quantity) && <p className="notice">Some quantities exceed current availability. You can revise your equipment or dates, or submit for staff review.</p>}<div className="actions"><button disabled={busy} onClick={()=>setStep(1)}>Change dates</button><button disabled={busy} onClick={check}>{busy?'Checking…':'Refresh availability'}</button><button className="primary" disabled={busy || !availability} onClick={()=>setStep(3)}>Continue</button></div></>}
-    {step === 3 && <><dl className="details"><div><dt>Start date (UTC)</dt><dd>{startDate}</dd></div><div><dt>End date (UTC)</dt><dd>{endDate}</dd></div></dl><ul className="review-list">{items.map(i=><li key={i.equipmentTypeId}><span>{name(i.equipmentTypeId)}</span><strong>{i.quantity}</strong></li>)}</ul><label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I have reviewed the equipment and dates. Availability is subject to staff approval.</label>{uncertain && <p className="notice">We could not confirm whether this request was saved. <Link to="/my-requests">Check My requests</Link> before creating another request.</p>}<div className="actions"><button disabled={busy || uncertain} onClick={()=>setStep(2)}>Back</button><button className="primary" disabled={busy || !confirmed || uncertain} onClick={submit}>{busy?'Submitting…':'Submit request'}</button></div></>}
-  </section><aside className="panel"><h2>Your selection</h2>{items.length ? <ul className="review-list">{items.map(i=><li key={i.equipmentTypeId}><span>{name(i.equipmentTypeId)}</span><span>× {Number.isNaN(i.quantity)?'—':i.quantity}</span></li>)}</ul> : <p className="muted">Select one or more equipment types.</p>}<p className="help">Requests are reviewed by DLAB staff. You can cancel while a request is pending.</p></aside></div></>;
+
+  if (result) return (
+    <div className="panel">
+      <p className="eyebrow">Request submitted</p>
+      <h2>Ready for staff review</h2>
+      <p>Your equipment is reserved only after approval.</p>
+      <p className="id">Request {result._id}</p>
+      <Link className="button primary" to={'/my-requests/' + result._id}>View request</Link>
+    </div>
+  );
+
+  return (
+    <>
+      <ol className="steps">
+        {['Dates', 'Equipment', 'Review'].map((label, index) =>
+          <li key={label} aria-current={step === index ? 'step' : undefined}>{index + 1}. {label}</li>)}
+      </ol>
+      <div className={step !== 2 ? 'split' : undefined}>
+        <section className="panel">
+          <h2>{['Choose borrowing dates', 'Choose equipment', 'Review your request'][step]}</h2>
+          <ErrorMessage error={error} />
+          {step === 0 && (
+            <form onSubmit={checkAvailability}>
+              <p className="muted">Availability includes both your pickup and return dates.</p>
+              <div className="form-grid">
+                <Field label="Pickup date">
+                  <input type="date" required disabled={busy} value={startDate}
+                    onChange={event => changeDate(setStart, event.target.value)} />
+                </Field>
+                <Field label="Return date">
+                  <input type="date" required disabled={busy} min={startDate || undefined} value={endDate}
+                    onChange={event => changeDate(setEnd, event.target.value)} />
+                </Field>
+              </div>
+              {startDate && endDate && !datesValid &&
+                <ErrorMessage error="Choose a return date on or after the pickup date." />}
+              <div className="actions">
+                <Link className="button" to="/catalog">Back to catalog</Link>
+                <button className="primary" disabled={busy || !datesValid}>Show equipment</button>
+                {busy && <span role="status">Checking availability…</span>}
+              </div>
+            </form>
+          )}
+          {step === 1 && (
+            <>
+              <p className="muted">Showing availability for {startDate} through {endDate}.</p>
+              {![...availability.values()].some(count => count > 0) &&
+                <p className="notice">No equipment is available for these dates. Choose different dates to try again.</p>}
+              <Field label="Find equipment">
+                <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+                  placeholder="Search by name or category" />
+              </Field>
+              {filteredTypes.map(type => {
+                const item = items.find(item => item.equipmentTypeId === type._id);
+                const count = availability.get(type._id);
+                const invalidQuantity = item && (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > count);
+                return (
+                  <div className="select-item" key={type._id}>
+                    <input id={'select-' + type._id} type="checkbox" checked={Boolean(item)}
+                      disabled={!item && count === 0} aria-label={'Select ' + type.name} aria-describedby={'stock-' + type._id}
+                      onChange={event => setItems(event.target.checked
+                        ? [...items, { equipmentTypeId: type._id, quantity: 1 }]
+                        : items.filter(item => item.equipmentTypeId !== type._id))} />
+                    <div>
+                      <h3><label htmlFor={'select-' + type._id}>{type.name}</label></h3>
+                      <p className="muted">{type.category}</p>
+                      <p id={'stock-' + type._id}>{count > 0 ? count + ' available' : 'Unavailable for these dates'}</p>
+                    </div>
+                    {item && count > 0 && (
+                      <Field label={'Quantity for ' + type.name}
+                        hint={invalidQuantity ? 'Enter a whole number from 1 to ' + count + '.' : undefined}>
+                        <input type="number" min="1" max={Math.min(count, 2147483647)} step="1"
+                          value={Number.isNaN(item.quantity) ? '' : item.quantity}
+                          aria-invalid={Boolean(invalidQuantity)}
+                          onChange={event => {
+                            const quantity = event.target.valueAsNumber;
+                            setItems(items.map(entry => entry === item ? { ...entry, quantity } : entry));
+                          }} />
+                      </Field>
+                    )}
+                    {item && count === 0 && <p className="muted">Remove this item or change dates to continue.</p>}
+                  </div>
+                );
+              })}
+              {!filteredTypes.length && <Empty title={types.length ? 'No matching equipment' : 'No equipment in the catalog'} />}
+              <div className="actions">
+                <button onClick={() => goTo(0)}>Change dates</button>
+                <button className="primary" disabled={!itemsReady} onClick={() => goTo(2)}>Review request</button>
+              </div>
+            </>
+          )}
+          {step === 2 && (
+            <form onSubmit={submit}>
+              <dl className="details">
+                <div><dt>Pickup date</dt><dd>{startDate}</dd></div>
+                <div><dt>Return date</dt><dd>{endDate}</dd></div>
+              </dl>
+              <ul className="review-list">
+                {items.map(item => <li key={item.equipmentTypeId}>
+                  <span>{name(item.equipmentTypeId)}</span><strong>{item.quantity}</strong>
+                </li>)}
+              </ul>
+              <p className="notice">Availability can change until DLAB staff approve your request and reserve the equipment.</p>
+              <label className="checkline">
+                <input type="checkbox" checked={confirmed} disabled={busy || uncertain}
+                  onChange={event => setConfirmed(event.target.checked)} />
+                I have reviewed the equipment and dates.
+              </label>
+              {uncertain && <p className="notice">We could not confirm whether this request was saved. <Link to="/my-requests">Check My requests</Link> before creating another request.</p>}
+              <div className="actions">
+                <button type="button" disabled={busy || uncertain} onClick={() => goTo(1)}>Back to equipment</button>
+                <button className="primary" disabled={busy || !confirmed || uncertain}>
+                  {busy ? 'Submitting…' : 'Submit request'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+        {step !== 2 && (
+          <aside className="panel">
+            <h2>Your selection</h2>
+            {items.length ? <ul className="review-list">
+              {items.map(item => <li key={item.equipmentTypeId}>
+                <span>{name(item.equipmentTypeId)}</span>
+                <span>{Number.isNaN(item.quantity) ? '–' : '× ' + item.quantity}</span>
+              </li>)}
+            </ul> : <p className="muted">Select equipment after checking your dates.</p>}
+          </aside>
+        )}
+      </div>
+    </>
+  );
 }
