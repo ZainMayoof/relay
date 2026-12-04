@@ -1,6 +1,6 @@
 import { EquipmentPhoto } from './photos.jsx';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { allPages, api, equipmentTypes, query } from './api.js';
 import { day, validDates, validItems } from './domain.js';
@@ -16,27 +16,24 @@ export function BorrowerHome() {
 export function Catalog() {
   const state = useResource(signal => equipmentTypes('borrower', signal), []);
   const [search, setSearch] = useState(''), [category, setCategory] = useState(''), [page, setPage] = useState(1);
-  return <><PageTitle eyebrow="DLAB catalog" title="Equipment" description="Find equipment and check availability for your borrowing dates."><Link className="button primary" to="/request/new">New request</Link></PageTitle><Resource state={state}>{types => {
+  return <><PageTitle eyebrow="DLAB catalog" title="Equipment" description="Browse the catalog, then choose dates to see what you can borrow."><Link className="button primary" to="/request/new">Choose borrowing dates</Link></PageTitle><Resource state={state}>{types => {
     const filtered = types.filter(t => (!category || t.category === category) && (t.name + ' ' + t.description).toLowerCase().includes(search.toLowerCase()));
-    return <><div className="toolbar"><Field label="Search equipment"><input type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search by name or description"/></Field><Field label="Category"><select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="">All categories</option>{[...new Set(types.map(t => t.category))].sort().map(c => <option key={c}>{c}</option>)}</select></Field></div>{filtered.length ? <div className="grid">{filtered.slice((page-1)*12,page*12).map(t => <article className="card" key={t._id}><EquipmentPhoto name={t.name}/><span className="category">{t.category}</span><h3>{t.name}</h3>{t.description?.trim().toLowerCase() !== t.name.trim().toLowerCase() && <p className="card-description">{t.description || 'No description provided.'}</p>}{t.specifications && Object.keys(t.specifications).length > 0 && <details><summary>Specifications</summary><pre>{JSON.stringify(t.specifications,null,2)}</pre></details>}<div className="actions"><Link className="button" to={'/request/new?equipment=' + t._id}>Request equipment</Link></div></article>)}</div> : <Empty>No equipment matches these filters.</Empty>}<Pager page={page} total={filtered.length} onChange={setPage}/></>;
+    return <><div className="toolbar"><Field label="Search equipment"><input type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search by name or description"/></Field><Field label="Category"><select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="">All categories</option>{[...new Set(types.map(t => t.category))].sort().map(c => <option key={c}>{c}</option>)}</select></Field></div>{filtered.length ? <div className="grid">{filtered.slice((page-1)*12,page*12).map(t => <article className="card" key={t._id}><EquipmentPhoto name={t.name}/><span className="category">{t.category}</span><h3>{t.name}</h3>{t.description?.trim().toLowerCase() !== t.name.trim().toLowerCase() && <p className="card-description">{t.description || 'No description provided.'}</p>}{t.specifications && Object.keys(t.specifications).length > 0 && <details><summary>Specifications</summary><pre>{JSON.stringify(t.specifications,null,2)}</pre></details>}</article>)}</div> : <Empty>No equipment matches these filters.</Empty>}<Pager page={page} total={filtered.length} onChange={setPage}/></>;
   }}</Resource></>;
 }
 export function RequestWizard() {
   const state = useResource(signal => equipmentTypes('borrower', signal), []);
-  const [params] = useSearchParams();
   return (
     <>
       <PageTitle eyebrow="Borrow equipment" title="New request"
         description="Choose your pickup and return dates to see what you can borrow." />
-      <Resource state={state}>{types => <Wizard key={params.get('equipment')} types={types} />}</Resource>
+      <Resource state={state}>{types => <Wizard types={types} />}</Resource>
     </>
   );
 }
 
 export function Wizard({ types }) {
-  const [params] = useSearchParams();
-  const preferred = types.find(type => type._id === params.get('equipment'));
-  const [items, setItems] = useState(preferred ? [{ equipmentTypeId: preferred._id, quantity: 1 }] : []);
+  const [items, setItems] = useState([]);
   const [step, setStep] = useState(0);
   const [search, setSearch] = useState('');
   const [startDate, setStart] = useState('');
@@ -50,7 +47,9 @@ export function Wizard({ types }) {
   const datesValid = validDates(startDate, endDate);
   const itemsReady = availability && validItems(items) &&
     items.every(item => item.quantity <= availability.get(item.equipmentTypeId));
+  const hasAvailableEquipment = availability && [...availability.values()].some(count => count > 0);
   const filteredTypes = types.filter(type =>
+    (availability?.get(type._id) > 0 || items.some(item => item.equipmentTypeId === type._id)) &&
     (type.name + ' ' + type.category).toLowerCase().includes(search.trim().toLowerCase()));
   const name = id => types.find(type => type._id === id)?.name || id;
 
@@ -154,12 +153,14 @@ export function Wizard({ types }) {
           {step === 1 && (
             <>
               <p className="muted">Showing availability for {startDate} through {endDate}.</p>
-              {![...availability.values()].some(count => count > 0) &&
+              {!hasAvailableEquipment &&
                 <p className="notice">No equipment is available for these dates. Choose different dates to try again.</p>}
-              <Field label="Find equipment">
-                <input type="search" value={search} onChange={event => setSearch(event.target.value)}
-                  placeholder="Search by name or category" />
-              </Field>
+              {hasAvailableEquipment && (
+                <Field label="Find equipment">
+                  <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+                    placeholder="Search by name or category" />
+                </Field>
+              )}
               {filteredTypes.map(type => {
                 const item = items.find(item => item.equipmentTypeId === type._id);
                 const count = availability.get(type._id);
@@ -167,7 +168,7 @@ export function Wizard({ types }) {
                 return (
                   <div className="select-item" key={type._id}>
                     <input id={'select-' + type._id} type="checkbox" checked={Boolean(item)}
-                      disabled={!item && count === 0} aria-label={'Select ' + type.name} aria-describedby={'stock-' + type._id}
+                      aria-label={'Select ' + type.name} aria-describedby={'stock-' + type._id}
                       onChange={event => setItems(event.target.checked
                         ? [...items, { equipmentTypeId: type._id, quantity: 1 }]
                         : items.filter(item => item.equipmentTypeId !== type._id))} />
@@ -192,7 +193,7 @@ export function Wizard({ types }) {
                   </div>
                 );
               })}
-              {!filteredTypes.length && <Empty title={types.length ? 'No matching equipment' : 'No equipment in the catalog'} />}
+              {hasAvailableEquipment && !filteredTypes.length && <Empty title="No matching equipment" />}
               <div className="actions">
                 <button onClick={() => goTo(0)}>Change dates</button>
                 <button className="primary" disabled={!itemsReady} onClick={() => goTo(2)}>Review request</button>
