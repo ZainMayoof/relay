@@ -71,15 +71,16 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
   await page.getByRole('link', { name: 'New request', exact: true }).click();
+  const day = new Date().toISOString().slice(0, 10);
+  await expect(page.getByLabel('Select Arduino Uno R3', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Pickup date', { exact: true }).fill(day);
+  await page.getByLabel('Return date', { exact: true }).fill(day);
+  await page.getByRole('button', { name: 'Show equipment', exact: true }).click();
+  await expect(page.getByText('2 available', { exact: true })).toHaveCount(5);
   await page.getByLabel('Select Arduino Uno R3', { exact: true }).check();
   await page.getByLabel('Select HC-SR04 Ultrasonic Sensor', { exact: true }).check();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  const day = new Date().toISOString().slice(0, 10);
-  await page.getByLabel('Start date', { exact: true }).fill(day);
-  await page.getByLabel('End date', { exact: true }).fill(day);
-  await page.getByRole('button', { name: 'Check availability', exact: true }).click();
-  await expect(page.getByText('2 available', { exact: true })).toHaveCount(2);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Review request', exact: true }).click();
+
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Submit request', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ready for staff review' })).toBeVisible();
@@ -88,6 +89,7 @@ try {
   await shot('04-borrower-request');
   const request = await db.db.collection('borrowRequests').findOne({ borrowerId: users.borrower._id });
   assert.equal(request.items.length, 2);
+  assert.equal(await db.db.collection('reservations').countDocuments({ requestId: request._id }), 0);
   await logout();
   await login('staff');
   await page.goto(origin + '/requests/' + request._id);
