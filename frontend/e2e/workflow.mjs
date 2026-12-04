@@ -70,13 +70,15 @@ try {
   await shot('03-mobile-catalog');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
-  await page.getByRole('link', { name: 'New request', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Request equipment', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Choose borrowing dates', exact: true }).click();
   const day = new Date().toISOString().slice(0, 10);
   await expect(page.getByLabel('Select Arduino Uno R3', { exact: true })).toHaveCount(0);
   await page.getByLabel('Pickup date', { exact: true }).fill(day);
   await page.getByLabel('Return date', { exact: true }).fill(day);
   await page.getByRole('button', { name: 'Show equipment', exact: true }).click();
   await expect(page.getByText('2 available', { exact: true })).toHaveCount(5);
+  await expect(page.getByLabel('Select Arduino Uno R3', { exact: true })).not.toBeChecked();
   await page.getByLabel('Select Arduino Uno R3', { exact: true }).check();
   await page.getByLabel('Select HC-SR04 Ultrasonic Sensor', { exact: true }).check();
   await page.getByRole('button', { name: 'Review request', exact: true }).click();
