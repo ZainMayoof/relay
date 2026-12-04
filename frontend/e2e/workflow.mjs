@@ -63,11 +63,17 @@ try {
   await expect(page.locator('img').first()).toHaveJSProperty('naturalWidth', 600);
   for (const image of await page.locator('img').all()) { await image.scrollIntoViewIfNeeded(); await expect(image).toHaveJSProperty('complete', true); assert(await image.evaluate(el => el.naturalWidth > 0)); }
   await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.equipment-photo figcaption')).toHaveCount(0);
   await shot('02-catalog');
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await shot('03-mobile-catalog');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('link', { name: 'Photo credits', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Photo credits', exact: true })).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await shot('08-photo-credits');
+  await page.getByRole('link', { name: 'Equipment', exact: true }).click();
   await page.getByRole('link', { name: 'New request', exact: true }).click();
   await page.getByLabel('Select Arduino Uno R3', { exact: true }).check();
   await page.getByLabel('Select HC-SR04 Ultrasonic Sensor', { exact: true }).check();

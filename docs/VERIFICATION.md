@@ -58,3 +58,9 @@ Cleanup identified seeded placeholder accounts and named automated-test accounts
 | auditEvents | 614 | 599 | 15 |
 
 All six collection validators and indexes remained unchanged. The report was not edited. No full backend test rerun was needed for these photo-only code changes.
+
+## Requested accounts and photo presentation — 4 December 2026
+
+Created three additional DLAB borrower accounts and rotated passwords for the administrator, staff member and original borrower. All six accounts passed authentication through the Express login endpoint against Atlas using a temporary loopback API instance. Passwords were generated privately, hashed with the existing Argon2id implementation, and saved outside Git in a user-restricted local folder. Account changes and audit events committed together; no password values or hashes were put into audit details. A private pre-change snapshot was retained. The live database now has six users; no automated-test accounts were recreated.
+
+Removed credit captions from equipment cards and placed the attribution on a Photo credits page linked in the footer. The photo checklist lists all 37 missing images, suggested filenames and the repository upload folder. Frontend tests (18) and production build passed; browser verification covers the five photographs, caption removal and access to the credits page alongside the borrowing workflow. No report changes were made.
