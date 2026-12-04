@@ -12,26 +12,92 @@ beforeEach(()=>{
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   HTMLDialogElement.prototype.close=function(){this.open=false;};
 });
-it('submits multiple equipment types through four steps using only supported fields',async()=>{
-  const user=userEvent.setup();
-  const fetch=vi.fn(async(url,options)=>{
-    if(url.includes('/availability'))return json({equipmentTypeId:url.includes(typeA._id)?typeA._id:typeB._id,availableCount:4,advisory:true});
-    if(url==='/api/requests' && options.method==='POST')return json({_id:'c'.repeat(24),status:'pending'},201);
-    throw new Error('Unexpected URL '+url);
-  });vi.stubGlobal('fetch',fetch);
-  render(<MemoryRouter><Wizard types={[typeA,typeB]}/></MemoryRouter>);
-  await user.click(screen.getByLabelText('Select Camera'));await user.click(screen.getByLabelText('Select Microphone'));
-  await user.clear(screen.getByLabelText('Quantity for Camera'));await user.type(screen.getByLabelText('Quantity for Camera'),'2');
-  await user.click(screen.getByRole('button',{name:'Continue'}));
-  await user.type(screen.getByLabelText('Start date'),'2026-12-20');await user.type(screen.getByLabelText('End date'),'2026-12-22');
-  await user.click(screen.getByRole('button',{name:'Check availability'}));
-  await screen.findByText('Check availability',{selector:'h2'});
-  await user.click(screen.getByRole('button',{name:'Continue'}));
-  await user.click(screen.getByRole('checkbox'));await user.click(screen.getByRole('button',{name:'Submit request'}));
+it('shows availability after dates and submits a multi-item request with the existing API fields', async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn(async (url, options) => {
+    if (url.includes('/availability')) return json({ availableCount: url.includes(typeA._id) ? 4 : 1 });
+    if (url === '/api/requests' && options.method === 'POST') return json({ _id: 'c'.repeat(24), status: 'pending' }, 201);
+    throw new Error('Unexpected URL ' + url);
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter><Wizard types={[typeA, typeB]} /></MemoryRouter>);
+  expect(screen.queryByLabelText('Select Camera')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Show equipment' })).toBeDisabled();
+  expect(fetch).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText('Pickup date'), '2026-12-20');
+  await user.type(screen.getByLabelText('Return date'), '2026-12-22');
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  await screen.findByText('4 available');
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([typeA, typeB].map(type =>
+    '/api/equipment-types/' + type._id + '/availability?startDate=2026-12-20&endDate=2026-12-22'));
+  await user.click(screen.getByLabelText('Select Camera'));
+  await user.click(screen.getByLabelText('Select Microphone'));
+  const quantity = screen.getByLabelText('Quantity for Camera');
+  await user.clear(quantity);
+  await user.type(quantity, '5');
+  expect(screen.getByText('Enter a whole number from 1 to 4.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Review request' })).toBeDisabled();
+  await user.clear(quantity);
+  await user.type(quantity, '2');
+  await user.click(screen.getByRole('button', { name: 'Review request' }));
+  await user.click(screen.getByRole('checkbox'));
+  await user.click(screen.getByRole('button', { name: 'Submit request' }));
   await screen.findByText('Ready for staff review');
-  const submission=fetch.mock.calls.find(([url,o])=>url==='/api/requests' && o.method==='POST');
-  expect(JSON.parse(submission[1].body)).toEqual({items:[{equipmentTypeId:typeA._id,quantity:2},{equipmentTypeId:typeB._id,quantity:1}],startDate:'2026-12-20',endDate:'2026-12-22'});
+  const submission = fetch.mock.calls.find(([url, options]) => url === '/api/requests' && options.method === 'POST');
+  expect(JSON.parse(submission[1].body)).toEqual({
+    items: [{ equipmentTypeId: typeA._id, quantity: 2 }, { equipmentTypeId: typeB._id, quantity: 1 }],
+    startDate: '2026-12-20', endDate: '2026-12-22'
+  });
 });
+
+it('keeps the catalog selection and flags it if revised dates make it unavailable', async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn(async url => json({
+    availableCount: url.includes(typeA._id) && url.includes('endDate=2026-12-23') ? 0 : 1
+  }));
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter initialEntries={['/request/new?equipment=' + typeA._id]}>
+    <Wizard types={[typeA, typeB]} />
+  </MemoryRouter>);
+  expect(screen.getByText('Camera')).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Pickup date'), '2026-12-20');
+  await user.type(screen.getByLabelText('Return date'), '2026-12-20');
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  expect(await screen.findByLabelText('Select Camera')).toBeChecked();
+
+  await user.click(screen.getByRole('button', { name: 'Change dates' }));
+  await user.clear(screen.getByLabelText('Return date'));
+  await user.type(screen.getByLabelText('Return date'), '2026-12-23');
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  await screen.findByText('Unavailable for these dates');
+  expect(screen.getByRole('button', { name: 'Review request' })).toBeDisabled();
+  await user.click(screen.getByLabelText('Select Camera'));
+  expect(screen.getByLabelText('Select Camera')).toBeDisabled();
+  await user.click(screen.getByLabelText('Select Microphone'));
+  expect(screen.getByRole('button', { name: 'Review request' })).toBeEnabled();
+});
+
+it('keeps the dates and allows retry if availability fails to load', async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn().mockResolvedValueOnce(json({ error: { message: 'Temporarily unavailable' } }, 503))
+    .mockResolvedValueOnce(json({ availableCount: 0 }));
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter><Wizard types={[typeA]} /></MemoryRouter>);
+  await user.type(screen.getByLabelText('Pickup date'), '2026-12-22');
+  await user.type(screen.getByLabelText('Return date'), '2026-12-20');
+  expect(screen.getByRole('button', { name: 'Show equipment' })).toBeDisabled();
+  expect(fetch).not.toHaveBeenCalled();
+  await user.clear(screen.getByLabelText('Return date'));
+  await user.type(screen.getByLabelText('Return date'), '2026-12-22');
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Temporarily unavailable');
+  expect(screen.getByLabelText('Return date')).toHaveValue('2026-12-22');
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  expect(await screen.findByText(/No equipment is available for these dates/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Select Camera')).toBeDisabled();
+});
+
 it('redirects borrowers away from admin routes without calling restricted APIs',async()=>{
   const fetch=vi.fn(async url=>{
     if(url==='/api/auth/me')return json({_id:'d'.repeat(24),name:'Test borrower',role:'borrower'});
