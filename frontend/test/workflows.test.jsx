@@ -14,16 +14,17 @@ beforeEach(()=>{
 });
 it('lets borrowers browse the catalog before checking which items they can select', async () => {
   const user = userEvent.setup();
+  const arduino = { ...typeA, name: 'Arduino Uno R3' };
   const fetch = vi.fn(async url => {
     if (url === '/api/auth/me') return json({ _id: 'd'.repeat(24), name: 'Test borrower', role: 'borrower' });
     if (url.includes('/availability')) return json({ availableCount: url.includes(typeA._id) ? 2 : 0 });
-    if (url.startsWith('/api/equipment-types?')) return json({ items: [typeA, typeB], limit: 100, offset: 0 });
+    if (url.startsWith('/api/equipment-types?')) return json({ items: [arduino, typeB], limit: 100, offset: 0 });
     throw new Error('Unexpected URL ' + url);
   });
   vi.stubGlobal('fetch', fetch);
   render(<MemoryRouter initialEntries={['/catalog']}><App /></MemoryRouter>);
 
-  expect(await screen.findByRole('heading', { name: 'Camera' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Arduino Uno R3' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Microphone' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Request equipment' })).not.toBeInTheDocument();
   expect(fetch.mock.calls.some(([url]) => url.includes('/availability'))).toBe(false);
@@ -31,9 +32,10 @@ it('lets borrowers browse the catalog before checking which items they can selec
   await user.click(screen.getByRole('link', { name: 'Choose borrowing dates' }));
   await user.type(await screen.findByLabelText('Pickup date'), '2026-12-20');
   await user.type(screen.getByLabelText('Return date'), '2026-12-22');
-  expect(screen.queryByLabelText('Select Camera')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Select Arduino Uno R3')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Show equipment' }));
-  expect(await screen.findByLabelText('Select Camera')).not.toBeChecked();
+  expect(await screen.findByLabelText('Select Arduino Uno R3')).not.toBeChecked();
+  expect(screen.getByRole('img', { name: /Arduino Uno R3/ })).toHaveAttribute('src', '/photos/arduino-uno-r3.jpg');
   expect(screen.queryByLabelText('Select Microphone')).not.toBeInTheDocument();
 });
 
