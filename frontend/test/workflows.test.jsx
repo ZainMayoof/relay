@@ -12,6 +12,31 @@ beforeEach(()=>{
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   HTMLDialogElement.prototype.close=function(){this.open=false;};
 });
+it('lets borrowers browse the catalog before checking which items they can select', async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn(async url => {
+    if (url === '/api/auth/me') return json({ _id: 'd'.repeat(24), name: 'Test borrower', role: 'borrower' });
+    if (url.includes('/availability')) return json({ availableCount: url.includes(typeA._id) ? 2 : 0 });
+    if (url.startsWith('/api/equipment-types?')) return json({ items: [typeA, typeB], limit: 100, offset: 0 });
+    throw new Error('Unexpected URL ' + url);
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter initialEntries={['/catalog']}><App /></MemoryRouter>);
+
+  expect(await screen.findByRole('heading', { name: 'Camera' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Microphone' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Request equipment' })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url.includes('/availability'))).toBe(false);
+
+  await user.click(screen.getByRole('link', { name: 'Choose borrowing dates' }));
+  await user.type(await screen.findByLabelText('Pickup date'), '2026-12-20');
+  await user.type(screen.getByLabelText('Return date'), '2026-12-22');
+  expect(screen.queryByLabelText('Select Camera')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Show equipment' }));
+  expect(await screen.findByLabelText('Select Camera')).not.toBeChecked();
+  expect(screen.queryByLabelText('Select Microphone')).not.toBeInTheDocument();
+});
+
 it('shows availability after dates and submits a multi-item request with the existing API fields', async () => {
   const user = userEvent.setup();
   const fetch = vi.fn(async (url, options) => {
@@ -51,20 +76,18 @@ it('shows availability after dates and submits a multi-item request with the exi
   });
 });
 
-it('keeps the catalog selection and flags it if revised dates make it unavailable', async () => {
+it('keeps the equipment selection and flags it if revised dates make it unavailable', async () => {
   const user = userEvent.setup();
   const fetch = vi.fn(async url => json({
     availableCount: url.includes(typeA._id) && url.includes('endDate=2026-12-23') ? 0 : 1
   }));
   vi.stubGlobal('fetch', fetch);
-  render(<MemoryRouter initialEntries={['/request/new?equipment=' + typeA._id]}>
-    <Wizard types={[typeA, typeB]} />
-  </MemoryRouter>);
-  expect(screen.getByText('Camera')).toBeInTheDocument();
+  render(<MemoryRouter><Wizard types={[typeA, typeB]} /></MemoryRouter>);
   await user.type(screen.getByLabelText('Pickup date'), '2026-12-20');
   await user.type(screen.getByLabelText('Return date'), '2026-12-20');
   await user.click(screen.getByRole('button', { name: 'Show equipment' }));
-  expect(await screen.findByLabelText('Select Camera')).toBeChecked();
+  await user.click(await screen.findByLabelText('Select Camera'));
+  expect(screen.getByLabelText('Select Camera')).toBeChecked();
 
   await user.click(screen.getByRole('button', { name: 'Change dates' }));
   await user.clear(screen.getByLabelText('Return date'));
@@ -73,7 +96,7 @@ it('keeps the catalog selection and flags it if revised dates make it unavailabl
   await screen.findByText('Unavailable for these dates');
   expect(screen.getByRole('button', { name: 'Review request' })).toBeDisabled();
   await user.click(screen.getByLabelText('Select Camera'));
-  expect(screen.getByLabelText('Select Camera')).toBeDisabled();
+  expect(screen.queryByLabelText('Select Camera')).not.toBeInTheDocument();
   await user.click(screen.getByLabelText('Select Microphone'));
   expect(screen.getByRole('button', { name: 'Review request' })).toBeEnabled();
 });
@@ -95,7 +118,7 @@ it('keeps the dates and allows retry if availability fails to load', async () =>
   expect(screen.getByLabelText('Return date')).toHaveValue('2026-12-22');
   await user.click(screen.getByRole('button', { name: 'Show equipment' }));
   expect(await screen.findByText(/No equipment is available for these dates/)).toBeInTheDocument();
-  expect(screen.getByLabelText('Select Camera')).toBeDisabled();
+  expect(screen.queryByLabelText('Select Camera')).not.toBeInTheDocument();
 });
 
 it('redirects borrowers away from admin routes without calling restricted APIs',async()=>{
