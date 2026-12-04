@@ -22,8 +22,8 @@ export function Resource({ state, children }) {
   if (state.error) return <div className="panel"><ErrorMessage error={state.error}/><button onClick={state.reload}>Try again</button></div>;
   return children(state.data);
 }
-export function PageTitle({ eyebrow, title, description, children }) {
-  return <div className="page-title"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="muted">{description}</p>}</div><div className="actions">{children}</div></div>;
+export function PageTitle({ title, description, children }) {
+  return <div className="page-title"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div><div className="actions">{children}</div></div>;
 }
 export function Field({ label, children, hint }) {
   const id = useId();

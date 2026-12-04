@@ -22,7 +22,7 @@ function Layout() {
     try { await api('/auth/logout', { method: 'POST' }); setUser(null); }
     catch (e) { setError(e); } finally { setBusy(false); }
   }
-  return <><a className="skip-link" href="#main">Skip to content</a><header className="topbar"><Link className="wordmark" to={home(user.role)} aria-label="Relay home">relay<span>DLAB</span></Link><div className="account"><div><strong>{user.name}</strong><span>{label(user.role)}</span></div><button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button></div></header><nav className="nav" aria-label="Main navigation">{navigation[user.role].map(([name, to]) => <NavLink key={to} to={to} end>{name}</NavLink>)}</nav><main id="main" tabIndex="-1" className="main"><RouteFocus/><ErrorMessage error={error}/><Outlet/></main><footer>Relay <span>DLAB equipment management</span></footer></>;
+  return <><a className="skip-link" href="#main">Skip to content</a><header className="topbar"><Link className="wordmark" to={home(user.role)} aria-label="Relay home">relay<span>DLAB</span></Link><div className="account"><div><strong>{user.name}</strong><span>{label(user.role)}</span></div><button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button></div></header><nav className="nav" aria-label="Main navigation">{navigation[user.role].map(([name, to]) => <NavLink key={to} to={to} end>{name}</NavLink>)}</nav><main id="main" tabIndex="-1" className="main"><RouteFocus/><ErrorMessage error={error}/><Outlet/></main><footer>Relay</footer></>;
 }
 function Index() { const { user } = useAuth(); return <Navigate to={home(user.role)} replace/>; }
 export function App() {

@@ -9,7 +9,7 @@ export function Overview() {
     const [requests,units,users]=await Promise.all([allPages('/requests',{},signal),allPages('/equipment-units',{},signal),user.role==='admin'?allPages('/users',{},signal):[]]);
     return {requests,units,users};
   },[user.role]);
-  return <><PageTitle eyebrow={user.role==='admin'?'Administration':'DLAB operations'} title="Overview" description={'Welcome, '+user.name+'. Here is the latest activity.'}><button onClick={state.reload}>Refresh</button></PageTitle><Resource state={state}>{({requests,units,users})=>{
+  return <><PageTitle title="Overview" description={'Welcome, '+user.name+'. Here is the latest activity.'}><button onClick={state.reload}>Refresh</button></PageTitle><Resource state={state}>{({requests,units,users})=>{
     const checked=requests.filter(r=>r.status==='checked_out');
     const today=new Date().toISOString().slice(0,10);
     const due=[...checked].sort((a,b)=>a.endDate.localeCompare(b.endDate));

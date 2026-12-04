@@ -13,7 +13,7 @@ export function Management({ kind }) {
   const [search,setSearch]=useState(''),[filter,setFilter]=useState(''),[page,setPage]=useState(1),[editing,setEditing]=useState(null);
   const title=kind==='type'?'Equipment':kind==='unit'?'Inventory':'Users';
   const noun=kind==='type'?'equipment type':kind==='unit'?'unit':'user';
-  return <><PageTitle eyebrow="Management" title={title} description={kind==='type'?'Manage the equipment catalog.':kind==='unit'?'Manage physical units, condition, and service status.':'Manage account access and roles.'}><button onClick={state.reload}>Refresh</button><button className="primary" onClick={()=>setEditing({})}>Add {noun}</button></PageTitle><Resource state={state}>{({types,rows})=>{
+  return <><PageTitle title={title} description={kind==='type'?'Manage the equipment catalog.':kind==='unit'?'Manage physical units, condition, and service status.':'Manage account access and roles.'}><button onClick={state.reload}>Refresh</button><button className="primary" onClick={()=>setEditing({})}>Add {noun}</button></PageTitle><Resource state={state}>{({types,rows})=>{
     const filtered=rows.filter(r=>{
       const haystack=kind==='unit'?[r.assetTag,r.serialNumber,r.location,types.find(t=>t._id===r.equipmentTypeId)?.name]:kind==='user'?[r.name,r.emailNormalized]:[r.name,r.category];
       return haystack.join(' ').toLowerCase().includes(search.toLowerCase()) && (!filter || (kind==='unit'?r.serviceStatus===filter:kind==='user'?r.role===filter:String(r.isActive)===filter));
