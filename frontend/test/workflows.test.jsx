@@ -33,10 +33,16 @@ it('lets borrowers browse the catalog before checking which items they can selec
   await user.type(await screen.findByLabelText('Pickup date'), '2026-12-20');
   await user.type(screen.getByLabelText('Return date'), '2026-12-22');
   expect(screen.queryByLabelText('Select Arduino Uno R3')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Your selection' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Show equipment' }));
   expect(await screen.findByLabelText('Select Arduino Uno R3')).not.toBeChecked();
   expect(screen.getByRole('img', { name: /Arduino Uno R3/ })).toHaveAttribute('src', '/photos/arduino-uno-r3.jpg');
   expect(screen.queryByLabelText('Select Microphone')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Your selection' })).not.toBeInTheDocument();
+  await user.click(screen.getByLabelText('Select Arduino Uno R3'));
+  expect(screen.getByRole('heading', { name: 'Your selection' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Change dates' }));
+  expect(screen.queryByRole('heading', { name: 'Your selection' })).not.toBeInTheDocument();
 });
 
 it('shows availability after dates and submits a multi-item request with the existing API fields', async () => {

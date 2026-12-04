@@ -45,6 +45,7 @@ export function Wizard({ types }) {
   const [result, setResult] = useState(null);
   const [uncertain, setUncertain] = useState(false);
   const datesValid = validDates(startDate, endDate);
+  const showSelection = step === 1 && items.length > 0;
   const itemsReady = availability && validItems(items) &&
     items.every(item => item.quantity <= availability.get(item.equipmentTypeId));
   const hasAvailableEquipment = availability && [...availability.values()].some(count => count > 0);
@@ -123,7 +124,7 @@ export function Wizard({ types }) {
         {['Dates', 'Equipment', 'Review'].map((label, index) =>
           <li key={label} aria-current={step === index ? 'step' : undefined}>{index + 1}. {label}</li>)}
       </ol>
-      <div className={step !== 2 ? 'split' : undefined}>
+      <div className={showSelection ? 'split' : undefined}>
         <section className="panel">
           <h2>{['Choose borrowing dates', 'Choose equipment', 'Review your request'][step]}</h2>
           <ErrorMessage error={error} />
@@ -227,15 +228,15 @@ export function Wizard({ types }) {
             </form>
           )}
         </section>
-        {step !== 2 && (
+        {showSelection && (
           <aside className="panel">
             <h2>Your selection</h2>
-            {items.length ? <ul className="review-list">
+            <ul className="review-list">
               {items.map(item => <li key={item.equipmentTypeId}>
                 <span>{name(item.equipmentTypeId)}</span>
                 <span>{Number.isNaN(item.quantity) ? '–' : '× ' + item.quantity}</span>
               </li>)}
-            </ul> : <p className="muted">Select equipment after checking your dates.</p>}
+            </ul>
           </aside>
         )}
       </div>
