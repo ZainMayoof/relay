@@ -1,0 +1,19 @@
+Postman Runner Summary: Relay CRUD Tests (CRUD-01 to CRUD-13b)
+
+ID       Test                              Role     Method Endpoint                          Status Time    Tests
+CRUD-01  list equipment types              borrower GET    /api/equipment-types              200    88ms    1/1 PASS
+CRUD-02  create equipment type             staff    POST   /api/equipment-types              201    220ms   1/1 PASS
+CRUD-03  update equipment type             staff    PATCH  /api/equipment-types/{id}         200    303ms   1/1 PASS
+CRUD-04  create equipment unit             staff    POST   /api/equipment-units              201    317ms   1/1 PASS
+CRUD-05  set unit to maintenance           staff    PATCH  /api/equipment-units/{id}         200    417ms   1/1 PASS
+CRUD-06  submit borrow request             borrower POST   /api/requests                     201    258ms   1/1 PASS
+CRUD-07  list my requests                  borrower GET    /api/requests/mine                200    89ms    1/1 PASS
+CRUD-08  cancel own request                borrower PATCH  /api/requests/{id}/cancel         200    256ms   1/1 PASS
+CRUD-09  approve request                   staff    POST   /api/requests/{id}/approve        200    476ms   1/1 PASS
+CRUD-10  reject request                    staff    POST   /api/requests/{id}/reject         200    263ms   1/1 PASS
+CRUD-11  check out request                 staff    POST   /api/requests/{id}/checkout       200    425ms   1/1 PASS
+CRUD-12  return request                    staff    POST   /api/requests/{id}/return         200    515ms   1/1 PASS
+CRUD-13a delete unit with history          admin    DELETE /api/equipment-units/{id}         409    252ms   2/2 PASS
+CRUD-13b delete clean Compass-inserted un  admin    DELETE /api/equipment-units/{id}         204    421ms   1/1 PASS
+
+Requests: 14   Tests passed: 15/15   Failed: 0

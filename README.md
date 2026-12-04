@@ -1,83 +1,122 @@
 # Relay
+
 Hana Wahban and Zain Mayoof — COSC 412
 
-Relay uses MongoDB to manage DLAB equipment, borrowing requests, and reservations.
+Relay manages DLAB equipment borrowing: borrowers request equipment, staff approve and hand out physical units, and administrators manage accounts and review the audit trail. The React interface uses the Express API and the existing six-collection MongoDB model.
 
-## Existing database files
-- `database/setup.js`: creates the six collections, validation rules, and indexes.
-- `database/seed.js`: adds sample data for testing.
-- `database/test-queries.js`: tests CRUD, references, validation, and duplicate reservation rejection.
+## Run locally
 
-These three files are unchanged by Phase 1. The backend does not run them automatically.
+Use Node.js 22.14 or newer, MongoDB Atlas (or a replica set), mongosh, Nginx and mkcert. Transactions require a replica set; a standalone MongoDB server is not sufficient.
 
-## Progress Report 2 — Section 1.2 (Phase 1 only)
-The backend uses Node.js, Express, and the official MongoDB driver. Before listening
-for HTTP requests, it connects to the configured database, runs a read-only ping,
-and verifies that these existing collections are present:
-
-`users`, `equipmentTypes`, `equipmentUnits`, `borrowRequests`,
-`reservations`, and `auditEvents`.
-
-The server shares one MongoClient connection pool, closes it on shutdown, and
-returns a generic error if startup fails so connection details are not logged.
-It does not change database records, schemas, or indexes.
-
-Only `GET /health` is implemented. CRUD APIs, authentication, role permissions,
-transactions, and backups are deferred to later approved phases.
-
-## Setup
-1. Install Node.js 22.14 or newer.
-2. From the repository root, run:
+1. Install the locked dependencies and build the interface:
 
    ```powershell
    cd backend
    npm ci
    Copy-Item .env.example .env
+   cd ../frontend
+   npm ci
+   npm run build
+   cd ..
    ```
 
-3. Edit `backend/.env` locally. Set `MONGODB_URI` to the Node.js driver
-   connection string from the existing MongoDB Atlas cluster and keep
-   `MONGODB_DB=relay` (or the actual database name).
-   Use a MongoDB database user with permission to list collections in that
-   database, and allow your computer's IP address in Atlas Network Access.
-   URL-encode special characters in credentials. The existing .gitignore excludes
-   .env. Do not paste passwords in chat or commit them.
-4. Check the live connection:
+2. Set `backend/.env` locally: `MONGODB_URI`, `MONGODB_DB=relay`, `HOST=127.0.0.1`, `PORT=3000`, `APP_ORIGIN=https://localhost`. Never commit this file. Allow your IP in Atlas and use the existing authorized database account. For an existing database, do not rerun setup or seed. For a new, empty database, review and run `database/setup.js` and optionally `database/seed.js` with mongosh; these scripts explicitly target `relay`. Seed accounts have placeholder hashes and cannot sign in.
+
+3. Prepare local HTTPS from the repository root:
 
    ```powershell
+   mkcert -install
+   New-Item -ItemType Directory -Force backend/deploy/certs
+   mkcert -cert-file backend/deploy/certs/localhost.pem -key-file backend/deploy/certs/localhost-key.pem localhost 127.0.0.1 ::1
+   ./frontend/prepare-proxy.ps1 -NginxHome 'C:/path/to/nginx'
+   ```
+
+   `NginxHome` is the installed folder containing `nginx.exe` and `conf/mime.types`, not a WinGet shortcut folder. The preparation script resolves absolute paths, creates proxy working directories and checks the configuration without starting a service.
+
+4. Start the backend in one terminal:
+
+   ```powershell
+   cd backend
    npm run test:connection
-   ```
-
-   A successful run prints:
-   `PASS: connected to MongoDB, ping succeeded, and all six Relay collections exist.`
-   A failed run exits with code 1. A failure is not a connection pass.
-5. Start the backend:
-
-   ```powershell
    npm start
    ```
 
-   Open [the health endpoint](http://127.0.0.1:3000/health).
-   A successful database ping returns HTTP 200:
-   `{"status":"ok","database":"connected"}`.
-   A failed runtime ping returns HTTP 503:
-   `{"status":"unavailable","database":"disconnected"}`.
+   Start the GUI proxy in another terminal, from the repository root:
 
-If setup reports missing collections, confirm the selected database before
-taking any action. Do not rerun seed or setup against an existing database just
-to resolve a connection error. The health endpoint checks reachability; it does
-not validate existing records, indexes, or validators.
+   ```powershell
+   $proxyRoot = (Resolve-Path backend/deploy).Path.Replace('\', '/') + '/'
+   nginx -p $proxyRoot -c gui.generated.conf
+   ```
 
-## Tests and verified status
-Run `npm test` inside backend for the configuration and HTTP behavior tests.
-These use a controlled database substitute and do not connect to Atlas.
+   Open [Relay](https://localhost), [API documentation](https://localhost/api-docs) or [health](https://localhost/health). Do not start two proxies on port 443. Stop this one with `nginx -p $proxyRoot -c gui.generated.conf -s quit`.
 
-On 2026-11-19, all **7 automated tests passed** on Node.js 22.14.0.
-The live connection check was invoked without configured credentials and correctly
-failed. **A successful connection to the existing Atlas database has not yet been
-verified**, because its connection string is not configured in this workspace.
+5. Use an existing account. On a newly provisioned database only, follow the [administrator bootstrap instructions](backend/BACKEND.md#first-administrator); then create staff and borrower accounts in Users. There is no public registration. Do not store credentials in Postman collections, screenshots or shell history.
 
-See [Phase 1 test notes](backend/TESTING.md) for details and the remaining manual checks.
+`npm run dev` in frontend provides layout development on port 5173. Authenticated workflows use the HTTPS origin above; do not remove Secure cookies or Origin checks to enable plain HTTP login.
 
-References: [MongoDB Atlas connection requirements](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/),
-[MongoDB Node.js driver](https://www.mongodb.com/docs/drivers/node/current/get-started/).
+## Workflow and access
+
+Borrowers browse active equipment, check date availability, submit multi-item requests, view their history and cancel pending requests. Staff approve/reject requests, check equipment out and accept returns, and manage equipment and inventory. Administrators also manage users and read audit events. Retire units with history instead of deleting them.
+
+Dates are inclusive UTC calendar days. Availability is advisory; approval allocates physical units. Checkout is allowed within the reserved interval. Approval, checkout, return and administrative writes include audit events in the same transaction. Shared write locks and the unique partial multikey reservation index prevent conflicting active reservations.
+
+```mermaid
+flowchart LR
+  Browser[React browser UI] -->|HTTPS, same-origin cookie| Proxy[Nginx]
+  Proxy -->|Loopback HTTP| API[Node.js / Express]
+  API --> Auth[Authentication and role checks]
+  Auth --> Services[Equipment, borrowing, administration]
+  Services -->|Transactions| Mongo[(MongoDB replica set / Atlas)]
+```
+
+```mermaid
+erDiagram
+  users ||--o{ borrowRequests : borrows
+  users ||--o{ auditEvents : acts
+  equipmentTypes ||--o{ equipmentUnits : classifies
+  equipmentTypes ||--o{ borrowRequests : "referenced by embedded items"
+  borrowRequests ||--o{ reservations : allocates
+  equipmentUnits ||--o{ reservations : reserves
+  borrowRequests ||--o{ equipmentUnits : "active checkout reference"
+```
+
+The six collections are `users`, `equipmentTypes`, `equipmentUnits`, `borrowRequests`, `reservations` and `auditEvents`. Request items and equipment specifications are embedded. Audit events also refer to their target entity; MongoDB references are enforced by application logic, not foreign-key constraints.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: Borrower submits
+  pending --> cancelled: Borrower cancels
+  pending --> rejected: Staff rejects
+  pending --> approved: Staff allocates units
+  approved --> checked_out: Staff hands out equipment
+  checked_out --> returned: Staff accepts return
+```
+
+Passwords use Argon2id. Sessions use opaque tokens and Secure, HttpOnly, SameSite=Strict cookies. Mutations require the configured Origin. Sessions are held in one server process and expire after an hour; restarting the backend signs users out. Login throttling and multi-instance session storage remain future deployment work.
+
+## Verification
+
+```powershell
+cd backend
+npm run test:all
+cd ../frontend
+npm test
+npm run build
+npm run test:e2e
+```
+
+Backend tests create disposable local MongoDB 7.0.24 replica sets and require mongosh. The first run may download MongoDB. Browser tests additionally require Edge (default), or Chrome with `RELAY_BROWSER=chrome`, and the local certificate files above. They use the real built UI and API with generated accounts in a disposable database, never Atlas. The test accepts its local certificate; it does not prove OS certificate trust. Screenshots are genuine captures of this test application, with synthetic test records.
+
+Verified on 3 December 2026: **43 backend tests, 18 frontend tests, production build and the complete HTTPS browser lending workflow passed**. Both dependency audits reported zero vulnerabilities. Nginx configuration validation passed. See [verification details and screenshots](docs/VERIFICATION.md) for scope and limits; these results do not claim live Atlas or recovery verification.
+
+Locked versions: Node used 22.14.0, Express 5.3.0, MongoDB driver 6.22.0, Argon2 0.45.2, React 19.3.1, React Router 7.18.7, Vite 7.3.8, Vitest 4.1.12 and Playwright 1.65.2. Use `npm ci` to reproduce the lockfiles. Local mongosh used 2.12.0. The test MongoDB version is not a claim about the Atlas server version.
+
+## Data, photographs and project material
+
+On 4 December, explicitly requested test-data cleanup removed 28 test accounts and related test records after a private backup was successfully restored and verified. The three DLAB accounts, 42 original equipment types, 154 units and non-test borrowing history were retained. See [the cleanup record](docs/VERIFICATION.md) for exact counts. Before any future cleanup, take and verify another private backup. Never restore over the live database merely to test recovery. Keep backups outside Git.
+
+The Arduino Uno R3, HC-SR04, Raspberry Pi Pico, Arduino Mega 2560 and Raspberry Pi 4 cards use real reference photographs, with [source and license attribution](frontend/public/photos/ATTRIBUTION.md) on the footer’s Photo credits page. The [photo checklist](docs/PHOTO_CHECKLIST.md) lists the remaining 37 pictures and exact upload locations. Other equipment remains text-only until a matching photograph is sourced. These photos do not depict DLAB-owned units. Existing branding is unchanged.
+
+The previous proposal and progress reports remain separate for later consolidation. No final report is included in this integration. Historical backend and Postman evidence is retained; old test results are not presented as new runs. Postman environment credentials must be supplied privately. Do not commit populated environment exports.
+
+[Backend contract](backend/BACKEND.md) · [Frontend behavior](frontend/README.md) · [MongoDB schemas](database/setup.js) · [Original seed data](database/seed.js)

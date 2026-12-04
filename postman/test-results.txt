@@ -1,0 +1,25 @@
+TEST     NAME                                                METHOD ENDPOINT                             HTTP RESULT
+-        Login admin                                         POST   /api/auth/login                      200  PASS
+-        A1 Create staff user [admin]                        POST   /api/users                           409  PASS
+-        A2 Create borrower user [admin]                     POST   /api/users                           409  PASS
+-        Login staff                                         POST   /api/auth/login                      200  PASS
+-        Login borrower                                      POST   /api/auth/login                      200  PASS
+CRUD-01  CRUD-01 list equipment types [borrower]             GET    /api/equipment-types                 200  PASS
+CRUD-02  CRUD-02 create equipment type [staff]               POST   /api/equipment-types                 201  PASS
+CRUD-03  CRUD-03 update equipment type [staff]               PATCH  /api/equipment-types/{id}            200  PASS
+CRUD-04  CRUD-04 create equipment unit [staff]               POST   /api/equipment-units                 201  PASS
+CRUD-05  CRUD-05 set unit to maintenance [staff]             PATCH  /api/equipment-units/{id}            200  PASS
+-        Setup: set unit back to active [staff]              PATCH  /api/equipment-units/{id}            200  PASS
+CRUD-06  CRUD-06 submit borrow request [borrower]            POST   /api/requests                        201  PASS
+-        Setup: second request (to cancel) [borrower]        POST   /api/requests                        201  PASS
+-        Setup: third request (to reject) [borrower]         POST   /api/requests                        201  PASS
+CRUD-07  CRUD-07 list my requests [borrower]                 GET    /api/requests/mine                   200  PASS
+CRUD-08  CRUD-08 cancel own request [borrower]               PATCH  /api/requests/{id}/cancel            200  PASS
+CRUD-09  CRUD-09 approve request [staff]                     POST   /api/requests/{id}/approve           200  PASS
+CRUD-10  CRUD-10 reject request [staff]                      POST   /api/requests/{id}/reject            200  PASS
+CRUD-11  CRUD-11 check out request [staff]                   POST   /api/requests/{id}/checkout          200  PASS
+CRUD-12  CRUD-12 return request [staff]                      POST   /api/requests/{id}/return            200  PASS
+CRUD-13a CRUD-13a delete unit with history [admin]           DELETE /api/equipment-units/{id}            409  PASS
+CRUD-13b CRUD-13b delete clean Compass-inserted unit [admin] DELETE /api/equipment-units/{id}            204  PASS
+
+Assertions: 26 total, 0 failed

@@ -4,3 +4,12 @@
 node_modules/
 __pycache__/
 .DS_Store
+backend/deploy/certs/
+backend/deploy/logs/
+*.key
+backend/deploy/temp/
+backend/deploy/gui.generated.conf
+frontend/dist/
+postman/*.postman_environment.json
+postman/results/
+backups/
