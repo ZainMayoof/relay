@@ -172,6 +172,7 @@ export function Wizard({ types }) {
                       onChange={event => setItems(event.target.checked
                         ? [...items, { equipmentTypeId: type._id, quantity: 1 }]
                         : items.filter(item => item.equipmentTypeId !== type._id))} />
+                    <EquipmentPhoto name={type.name} />
                     <div>
                       <h3><label htmlFor={'select-' + type._id}>{type.name}</label></h3>
                       <p className="muted">{type.category}</p>
