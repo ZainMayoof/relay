@@ -13,25 +13,29 @@ Use Node.js 22.14 or newer, MongoDB Atlas (or a replica set), mongosh, Nginx and
    ```powershell
    cd backend
    npm ci
-   Copy-Item .env.example .env
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
    cd ../frontend
    npm ci
    npm run build
    cd ..
    ```
 
-2. Set `backend/.env` locally: `MONGODB_URI`, `MONGODB_DB=relay`, `HOST=127.0.0.1`, `PORT=3000`, `APP_ORIGIN=https://localhost`. Never commit this file. Allow your IP in Atlas and use the existing authorized database account. For an existing database, do not rerun setup or seed. For a new, empty database, review and run `database/setup.js` and optionally `database/seed.js` with mongosh; these scripts explicitly target `relay`. Seed accounts have placeholder hashes and cannot sign in.
+2. Set `backend/.env` locally: `MONGODB_URI`, `MONGODB_DB=relay`, `HOST=127.0.0.1`, `PORT=8080`, `APP_ORIGIN=https://localhost`. Never commit this file. Allow your IP in Atlas and use the existing authorized database account. For an existing database, do not rerun setup or seed. For a new, empty database, review and run `database/setup.js` and optionally `database/seed.js` with mongosh; these scripts explicitly target `relay`. Seed accounts have placeholder hashes and cannot sign in.
 
 3. Prepare local HTTPS from the repository root:
 
    ```powershell
-   mkcert -install
-   New-Item -ItemType Directory -Force backend/deploy/certs
-   mkcert -cert-file backend/deploy/certs/localhost.pem -key-file backend/deploy/certs/localhost-key.pem localhost 127.0.0.1 ::1
+   if (!(Test-Path backend/deploy/certs/localhost.pem) -and !(Test-Path backend/deploy/certs/localhost-key.pem)) {
+       mkcert -install
+       New-Item -ItemType Directory -Force backend/deploy/certs
+       mkcert -cert-file backend/deploy/certs/localhost.pem -key-file backend/deploy/certs/localhost-key.pem localhost 127.0.0.1 ::1
+   } elseif (!(Test-Path backend/deploy/certs/localhost.pem) -or !(Test-Path backend/deploy/certs/localhost-key.pem)) {
+       throw 'Incomplete certificate pair: restore the missing file before continuing.'
+   }
    ./frontend/prepare-proxy.ps1 -NginxHome 'C:/path/to/nginx'
    ```
 
-   `NginxHome` is the installed folder containing `nginx.exe` and `conf/mime.types`, not a WinGet shortcut folder. The preparation script resolves absolute paths, creates proxy working directories and checks the configuration without starting a service.
+   `NginxHome` is the installed folder containing `nginx.exe` and `conf/mime.types`, not a WinGet shortcut folder. The preparation script uses `PORT` from the process environment or `backend/.env` (default `8080`), keeps the upstream on `127.0.0.1`, resolves absolute paths, creates proxy working directories and checks the configuration without starting a service. Existing environment files and certificates are reused.
 
 4. Start the backend in one terminal:
 
@@ -47,6 +51,8 @@ Use Node.js 22.14 or newer, MongoDB Atlas (or a replica set), mongosh, Nginx and
    $proxyRoot = (Resolve-Path backend/deploy).Path.Replace('\', '/') + '/'
    nginx -p $proxyRoot -c gui.generated.conf
    ```
+
+   Verify `http://127.0.0.1:8080/health` and `https://localhost/health` both return HTTP 200.
 
    Open [Relay](https://localhost), [API documentation](https://localhost/api-docs) or [health](https://localhost/health). Do not start two proxies on port 443. Stop this one with `nginx -p $proxyRoot -c gui.generated.conf -s quit`.
 

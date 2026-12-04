@@ -35,7 +35,7 @@ for the current expanded suite.
 After setting backend/.env locally:
 1. Run `npm run test:connection` and record the actual exit code and output.
 2. Run `npm start`; confirm the success message appears only after the database checks.
-3. Request `http://127.0.0.1:3000/health`; record HTTP status and response.
+3. Request `http://127.0.0.1:8080/health`; record HTTP status and response.
 4. Stop the process with Ctrl+C.
 5. Record these actual results before describing the Atlas integration as tested in the report.
 

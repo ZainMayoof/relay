@@ -1,5 +1,5 @@
 export function serverConfig(env = process.env) {
-  const port = Number(env.PORT || 3000);
+  const port = Number(env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const host = env.HOST || '127.0.0.1';
   let url;

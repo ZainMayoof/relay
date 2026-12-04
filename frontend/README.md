@@ -28,18 +28,13 @@ The new frontend/nginx.conf is an optional replacement proxy configuration for t
 
 1. Build the frontend.
 2. Use the existing locally trusted certificates and log/temp directories described in backend/BACKEND.md. Do not commit certificates or secrets.
-3. Keep backend APP_ORIGIN=https://localhost and PORT=3000.
+3. Keep backend APP_ORIGIN=https://localhost and PORT=8080.
 4. Start the backend using its existing configuration. Do not run bootstrap, setup, seed, or reset as part of GUI setup.
 5. From the repository root, validate the GUI proxy config. The nginx.conf includes mime.types; supply its absolute installed path using the preparation command below (the generated config is ignored).
 
 ```powershell
 $proxyRoot = (Resolve-Path backend/deploy).Path.Replace('\', '/') + '/'
-$nginxExe = (Get-Command nginx).Source
-$mimeTypes = Join-Path (Split-Path $nginxExe) 'conf/mime.types'
-if (!(Test-Path -LiteralPath $mimeTypes)) { throw 'Locate the installed Nginx mime.types file first.' }
-$guiConfig = (Get-Content frontend/nginx.conf -Raw).Replace('include mime.types;', 'include "' + $mimeTypes.Replace('\', '/') + '";')
-$guiConfig | Set-Content backend/deploy/gui.generated.conf
-nginx -p $proxyRoot -c gui.generated.conf -t
+./frontend/prepare-proxy.ps1 -NginxHome 'C:/path/to/nginx'
 ```
 
 Only after the syntax check succeeds, stop the previously running Relay proxy using its own original config (if any), then start the GUI proxy:

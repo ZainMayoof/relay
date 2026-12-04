@@ -82,7 +82,7 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Set MONGODB_URI locally to the existing Atlas SRV/TLS connection string. MONGODB_DB is the application database name, normally relay. Keep HOST=127.0.0.1, PORT=3000 and APP_ORIGIN=https://localhost. HOST/PORT bind the internal HTTP API; APP_ORIGIN identifies the browser-facing HTTPS origin. Never commit .env or certificate keys. mkcert installs a local trust root; do not share its private root key.
+Set MONGODB_URI locally to the existing Atlas SRV/TLS connection string. MONGODB_DB is the application database name, normally relay. Keep HOST=127.0.0.1, PORT=8080 and APP_ORIGIN=https://localhost. HOST/PORT bind the internal HTTP API; APP_ORIGIN identifies the browser-facing HTTPS origin. Never commit .env or certificate keys. mkcert installs a local trust root; do not share its private root key.
 
 From backend, run `npm run test:connection` for the read-only Atlas check, then `npm start`. In another terminal at the repository root:
 
