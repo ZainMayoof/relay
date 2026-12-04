@@ -115,7 +115,7 @@ Locked versions: Node used 22.14.0, Express 5.3.0, MongoDB driver 6.22.0, Argon2
 
 On 4 December, explicitly requested test-data cleanup removed 28 test accounts and related test records after a private backup was successfully restored and verified. The three DLAB accounts, 42 original equipment types, 154 units and non-test borrowing history were retained. See [the cleanup record](docs/VERIFICATION.md) for exact counts. Before any future cleanup, take and verify another private backup. Never restore over the live database merely to test recovery. Keep backups outside Git.
 
-The Arduino Uno R3, HC-SR04, Raspberry Pi Pico, Arduino Mega 2560 and Raspberry Pi 4 cards use real reference photographs, with [source and license attribution](frontend/public/photos/ATTRIBUTION.md) on the footer’s Photo credits page. The [photo checklist](docs/PHOTO_CHECKLIST.md) lists the remaining 37 pictures and exact upload locations. Other equipment remains text-only until a matching photograph is sourced. These photos do not depict DLAB-owned units. Existing branding is unchanged.
+The catalog uses component reference images. These images do not depict DLAB-owned units. Existing branding is unchanged.
 
 The previous proposal and progress reports remain separate for later consolidation. No final report is included in this integration. Historical backend and Postman evidence is retained; old test results are not presented as new runs. Postman environment credentials must be supplied privately. Do not commit populated environment exports.
 

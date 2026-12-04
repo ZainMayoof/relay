@@ -69,10 +69,6 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await shot('03-mobile-catalog');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('link', { name: 'Photo credits', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Photo credits', exact: true })).toBeVisible();
-  await expect(page.locator('tbody tr')).toHaveCount(5);
-  await shot('08-photo-credits');
   await page.getByRole('link', { name: 'Equipment', exact: true }).click();
   await page.getByRole('link', { name: 'New request', exact: true }).click();
   await page.getByLabel('Select Arduino Uno R3', { exact: true }).check();

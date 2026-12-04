@@ -48,7 +48,3 @@ export function EquipmentPhoto({ name }) {
   if (!photo) return null;
   return <figure className="equipment-photo"><img src={'/photos/' + photo.file} alt={name + ' — reference photograph'} loading="lazy" width="600" height="600"/></figure>;
 }
-
-export function PhotoCredits() {
-  return <><h1>Photo credits</h1><p>These reference photographs show component models, not DLAB-owned units. Original files are unchanged and scaled to fit the interface.</p><div className="table-wrap"><table><thead><tr><th>Equipment</th><th>Photographer and source</th><th>License</th></tr></thead><tbody>{Object.entries(photos).map(([name, photo]) => <tr key={name}><td>{name}</td><td>{photo.source ? <a href={'https://commons.wikimedia.org/wiki/File:' + photo.source} target="_blank" rel="noreferrer">{photo.author}</a> : 'User-provided image; source unspecified'}</td><td>{photo.source ? <a href={'https://creativecommons.org/licenses/' + (photo.shareAlike ? 'by-sa/4.0/' : 'by/2.0/')} target="_blank" rel="noreferrer">{photo.shareAlike ? 'CC BY-SA 4.0' : 'CC BY 2.0'}</a> : 'Unspecified'}</td></tr>)}</tbody></table></div><p className="help">The Raspberry Pi 4 reference image shows a Model B 4GB unit; it does not establish the memory capacity of DLAB inventory.</p></>;
-}
