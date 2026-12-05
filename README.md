@@ -1,128 +1,188 @@
-# Relay
-
-Hana Wahban and Zain Mayoof — COSC 412
-
-Relay manages DLAB equipment borrowing: borrowers request equipment, staff approve and hand out physical units, and administrators manage accounts and review the audit trail. The React interface uses the Express API and the existing six-collection MongoDB model.
-
-## Run locally
-
-Use Node.js 22.14 or newer, MongoDB Atlas (or a replica set), mongosh, Nginx and mkcert. Transactions require a replica set; a standalone MongoDB server is not sufficient.
-
-1. Install the locked dependencies and build the interface:
-
-   ```powershell
-   cd backend
-   npm ci
-   if (!(Test-Path .env)) { Copy-Item .env.example .env }
-   cd ../frontend
-   npm ci
-   npm run build
-   cd ..
-   ```
-
-2. Set `backend/.env` locally: `MONGODB_URI`, `MONGODB_DB=relay`, `HOST=127.0.0.1`, `PORT=8080`, `APP_ORIGIN=https://localhost`. Never commit this file. Allow your IP in Atlas and use the existing authorized database account. For an existing database, do not rerun setup or seed. For a new, empty database, review and run `database/setup.js` and optionally `database/seed.js` with mongosh; these scripts explicitly target `relay`. Seed accounts have placeholder hashes and cannot sign in.
-
-3. Prepare local HTTPS from the repository root:
-
-   ```powershell
-   if (!(Test-Path backend/deploy/certs/localhost.pem) -and !(Test-Path backend/deploy/certs/localhost-key.pem)) {
-       mkcert -install
-       New-Item -ItemType Directory -Force backend/deploy/certs
-       mkcert -cert-file backend/deploy/certs/localhost.pem -key-file backend/deploy/certs/localhost-key.pem localhost 127.0.0.1 ::1
-   } elseif (!(Test-Path backend/deploy/certs/localhost.pem) -or !(Test-Path backend/deploy/certs/localhost-key.pem)) {
-       throw 'Incomplete certificate pair: restore the missing file before continuing.'
-   }
-   ./frontend/prepare-proxy.ps1 -NginxHome 'C:/path/to/nginx'
-   ```
-
-   `NginxHome` is the installed folder containing `nginx.exe` and `conf/mime.types`, not a WinGet shortcut folder. The preparation script uses `PORT` from the process environment or `backend/.env` (default `8080`), keeps the upstream on `127.0.0.1`, resolves absolute paths, creates proxy working directories and checks the configuration without starting a service. Existing environment files and certificates are reused.
-
-4. Start the backend in one terminal:
-
-   ```powershell
-   cd backend
-   npm run test:connection
-   npm start
-   ```
-
-   Start the GUI proxy in another terminal, from the repository root:
-
-   ```powershell
-   $proxyRoot = (Resolve-Path backend/deploy).Path.Replace('\', '/') + '/'
-   nginx -p $proxyRoot -c gui.generated.conf
-   ```
-
-   Verify `http://127.0.0.1:8080/health` and `https://localhost/health` both return HTTP 200.
-
-   Open [Relay](https://localhost), [API documentation](https://localhost/api-docs) or [health](https://localhost/health). Do not start two proxies on port 443. Stop this one with `nginx -p $proxyRoot -c gui.generated.conf -s quit`.
-
-5. Use an existing account. On a newly provisioned database only, follow the [administrator bootstrap instructions](backend/BACKEND.md#first-administrator); then create staff and borrower accounts in Users. There is no public registration. Do not store credentials in Postman collections, screenshots or shell history.
-
-`npm run dev` in frontend provides layout development on port 5173. Authenticated workflows use the HTTPS origin above; do not remove Secure cookies or Origin checks to enable plain HTTP login.
-
-## Workflow and access
-
-Borrowers browse active equipment, check date availability, submit multi-item requests, view their history and cancel pending requests. Staff approve/reject requests, check equipment out and accept returns, and manage equipment and inventory. Administrators also manage users and read audit events. Retire units with history instead of deleting them.
-
-Dates are inclusive UTC calendar days. Availability is advisory; approval allocates physical units. Checkout is allowed within the reserved interval. Approval, checkout, return and administrative writes include audit events in the same transaction. Shared write locks and the unique partial multikey reservation index prevent conflicting active reservations.
-
-```mermaid
-flowchart LR
-  Browser[React browser UI] -->|HTTPS, same-origin cookie| Proxy[Nginx]
-  Proxy -->|Loopback HTTP| API[Node.js / Express]
-  API --> Auth[Authentication and role checks]
-  Auth --> Services[Equipment, borrowing, administration]
-  Services -->|Transactions| Mongo[(MongoDB replica set / Atlas)]
+```text
+ ____    _____   _        _     __   __
+|  _ \  | ____| | |      / \    \ \ / /
+| |_) | |  _|   | |     / _ \    \ V /
+|  _ <  | |___  | |___ / ___ \    | |
+|_| \_\ |_____| |_____/_/   \_\   |_|
 ```
 
-```mermaid
-erDiagram
-  users ||--o{ borrowRequests : borrows
-  users ||--o{ auditEvents : acts
-  equipmentTypes ||--o{ equipmentUnits : classifies
-  equipmentTypes ||--o{ borrowRequests : "referenced by embedded items"
-  borrowRequests ||--o{ reservations : allocates
-  equipmentUnits ||--o{ reservations : reserves
-  borrowRequests ||--o{ equipmentUnits : "active checkout reference"
+**Equipment lending and inventory for AUBH**  
+COSC 412 · Hana Wahban and Zain Mayoof
+
+![React](https://img.shields.io/badge/Frontend-React-2563EB)
+![Express](https://img.shields.io/badge/Backend-Express-334155)
+![MongoDB](https://img.shields.io/badge/Database-MongoDB-15803D)
+
+Relay lets borrowers check availability and request equipment. Staff review requests and manage checkouts and returns. Administrators manage accounts and review the audit log.
+
+[Demo](#demo) · [Setup](#setup) · [Diagrams](#diagrams) · [API documentation](#api-documentation)
+
+## Demo
+
+<details>
+<summary><strong>UI screenshots</strong></summary>
+
+**[Add borrower, staff, and administrator screenshots]**
+
+<!--
+![Borrower request wizard](docs/screenshots/borrower.png)
+![Staff requests page](docs/screenshots/staff.png)
+![Administrator dashboard](docs/screenshots/admin.png)
+-->
+
+</details>
+
+<details>
+<summary><strong>Demo video</strong></summary>
+
+**[Add demo video link]**
+
+</details>
+
+## Setup
+
+Use Windows PowerShell. Run commands from the repository root unless a step says otherwise.
+
+<details open>
+<summary><strong>1. Install prerequisites</strong></summary>
+
+| Tool | Version used |
+|---|---|
+| [Git for Windows](https://git-scm.com/download/win) | 2.47.1 |
+| [Node.js](https://nodejs.org/en/download) / npm | 22.14.0 / 10.9.2 |
+| [MongoDB Atlas](https://www.mongodb.com/atlas/database) | Hosted replica set |
+| [MongoDB Shell](https://www.mongodb.com/try/download/shell) | 2.12.0 |
+| [Nginx for Windows](https://nginx.org/en/download.html) | 1.31.9 |
+| [mkcert](https://github.com/FiloSottile/mkcert#installation) | 1.4.4 |
+
+**Locked dependencies** · React 19.3.1, Vite 7.3.8, Express 5.3.0, MongoDB Node.js driver 6.22.0, Argon2 0.45.2.
+
+</details>
+
+<details>
+<summary><strong>2. Clone, install, and build</strong></summary>
+
+```powershell
+git clone https://github.com/ZainMayoof/relay.git
+cd relay
+
+cd backend
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+
+cd ../frontend
+npm ci
+npm run build
+cd ..
 ```
 
-The six collections are `users`, `equipmentTypes`, `equipmentUnits`, `borrowRequests`, `reservations` and `auditEvents`. Request items and equipment specifications are embedded. Audit events also refer to their target entity; MongoDB references are enforced by application logic, not foreign-key constraints.
+</details>
 
-```mermaid
-stateDiagram-v2
-  [*] --> pending: Borrower submits
-  pending --> cancelled: Borrower cancels
-  pending --> rejected: Staff rejects
-  pending --> approved: Staff allocates units
-  approved --> checked_out: Staff hands out equipment
-  checked_out --> returned: Staff accepts return
+### 3. Choose your database setup
+
+<details>
+<summary><strong>A. I already have access to the Relay database in Atlas</strong></summary>
+
+1. Use the connection string for your **Atlas database user** and make sure your IP is allowed in **Network Access**.
+2. Set `MONGODB_URI` in `backend/.env`. Keep `MONGODB_DB=relay` and the other values from `.env.example`.
+3. Continue to **4. Start the backend and UI**, then sign in with your existing **Relay application account**.
+
+Use the data already in Atlas. Leave the setup and seed commands for fresh databases.
+
+</details>
+
+<details>
+<summary><strong>B. I need a fresh database with sample data</strong></summary>
+
+1. Create an Atlas cluster and database user, then allow your IP in **Network Access**.
+2. Set `MONGODB_URI` in `backend/.env` using your cluster’s connection string. Keep `MONGODB_DB=relay` and the other values from `.env.example`.
+3. From the repository root, replace the cluster host and database username below. `mongosh` will prompt for the database password.
+
+```powershell
+mongosh "mongodb+srv://<cluster-host>/" --username "<database-user>" --file database/setup.js
+mongosh "mongodb+srv://<cluster-host>/" --username "<database-user>" --file database/seed.js
 ```
 
-Passwords use Argon2id. Sessions use opaque tokens and Secure, HttpOnly, SameSite=Strict cookies. Mutations require the configured Origin. Sessions are held in one server process and expire after an hour; restarting the backend signs users out. Login throttling and multi-instance session storage remain future deployment work.
+4. Start Relay in **step 4**, then create the first administrator in **step 5**. The seeded accounts are placeholders and cannot sign in.
 
-## Verification
+- [Schema and indexes](database/setup.js) · Creates the six collections, validation rules, and indexes.
+- [Sample data](database/seed.js) · Loads mock equipment, accounts, requests, reservations, and audit events.
+
+</details>
+
+<details>
+<summary><strong>4. Start the backend and UI</strong></summary>
+
+**Terminal 1**
 
 ```powershell
 cd backend
-npm run test:all
-cd ../frontend
-npm test
-npm run build
-npm run test:e2e
+npm run test:connection
+npm start
 ```
 
-Backend tests create disposable local MongoDB 7.0.24 replica sets and require mongosh. The first run may download MongoDB. Browser tests additionally require Edge (default), or Chrome with `RELAY_BROWSER=chrome`, and the local certificate files above. They use the real built UI and API with generated accounts in a disposable database, never Atlas. The test accepts its local certificate; it does not prove OS certificate trust. Screenshots are genuine captures of this test application, with synthetic test records.
+**Terminal 2** · Set `$nginxHome` to the folder containing `nginx.exe`.
 
-Verified on 3 December 2026: **43 backend tests, 18 frontend tests, production build and the complete HTTPS browser lending workflow passed**. Both dependency audits reported zero vulnerabilities. Nginx configuration validation passed. See [verification details and screenshots](docs/VERIFICATION.md) for scope and limits; these results do not claim live Atlas or recovery verification.
+```powershell
+$nginxHome = 'C:\tools\nginx'
+$cert = 'backend/deploy/certs/localhost.pem'
+$key = 'backend/deploy/certs/localhost-key.pem'
 
-Locked versions: Node used 22.14.0, Express 5.3.0, MongoDB driver 6.22.0, Argon2 0.45.2, React 19.3.1, React Router 7.18.7, Vite 7.3.8, Vitest 4.1.12 and Playwright 1.65.2. Use `npm ci` to reproduce the lockfiles. Local mongosh used 2.12.0. The test MongoDB version is not a claim about the Atlas server version.
+if ((Test-Path $cert) -ne (Test-Path $key)) {
+    throw 'Restore the missing localhost certificate or key.'
+}
+if (!(Test-Path $cert)) {
+    mkcert -install
+    New-Item -ItemType Directory -Force backend/deploy/certs | Out-Null
+    mkcert -cert-file $cert -key-file $key localhost 127.0.0.1 ::1
+}
 
-## Data, photographs and project material
+./frontend/prepare-proxy.ps1 -NginxHome $nginxHome
+$proxyRoot = (Resolve-Path backend/deploy).Path.Replace('\', '/') + '/'
+& (Join-Path $nginxHome 'nginx.exe') -p $proxyRoot -c gui.generated.conf
+```
 
-On 4 December, explicitly requested test-data cleanup removed 28 test accounts and related test records after a private backup was successfully restored and verified. The three DLAB accounts, 42 original equipment types, 154 units and non-test borrowing history were retained. See [the cleanup record](docs/VERIFICATION.md) for exact counts. Before any future cleanup, take and verify another private backup. Never restore over the live database merely to test recovery. Keep backups outside Git.
+Open [Relay](https://localhost).
 
-The catalog uses component reference images. These images do not depict DLAB-owned units. Existing branding is unchanged.
+</details>
 
-The previous proposal and progress reports remain separate for later consolidation. No final report is included in this integration. Historical backend and Postman evidence is retained; old test results are not presented as new runs. Postman environment credentials must be supplied privately. Do not commit populated environment exports.
+<details>
+<summary><strong>5. Create the first administrator on a fresh database</strong></summary>
 
-[Backend contract](backend/BACKEND.md) · [Frontend behavior](frontend/README.md) · [MongoDB schemas](database/setup.js) · [Original seed data](database/seed.js)
+From `backend`, run:
+
+```powershell
+$pass = Read-Host 'Relay admin password (at least 12 characters)' -AsSecureString
+@{
+    name = Read-Host 'Name'
+    email = Read-Host 'Email'
+    password = [System.Net.NetworkCredential]::new('', $pass).Password
+} | ConvertTo-Json -Compress | npm run bootstrap:admin
+$pass.Dispose()
+```
+
+Sign in as the administrator and create staff and borrower accounts from **Users**.
+
+</details>
+
+## Diagrams
+
+<details>
+<summary><strong>System design and access control</strong></summary>
+
+<img width="251" height="649" alt="Relay project diagram" src="https://github.com/user-attachments/assets/44a92c66-1439-4a02-81ad-29ff92ffe284" />
+
+<img width="603" height="864" alt="Relay project diagram" src="https://github.com/user-attachments/assets/0bc6761b-acba-481f-ab7f-4f9e1bd25de9" />
+
+<img width="724" height="693" alt="Relay project diagram" src="https://github.com/user-attachments/assets/4993a1fa-1c6d-45be-a2f2-b77aeaaba937" />
+
+</details>
+
+## API documentation
+
+- [Swagger UI](https://localhost/api-docs) · Browse and try API endpoints while Relay is running. For authenticated endpoints, sign in to Relay in the same browser first.
+- [Health check](https://localhost/health) · Check whether the backend is responding.
+
+<!-- Optional screenshot
+![Relay API endpoints in Swagger UI](docs/screenshots/swagger-ui.png)
+-->
