@@ -20,22 +20,95 @@ Relay lets borrowers check availability and request equipment. Staff review requ
 ## Demo
 
 <details>
-<summary><strong>UI screenshots</strong></summary>
+<summary><strong>Sign-in</strong></summary>
 
-**[Add borrower, staff, and administrator screenshots]**
+![Relay sign-in page](docs/screenshots/01-sign-in.png)
 
-<!--
-![Borrower request wizard](docs/screenshots/borrower.png)
-![Staff requests page](docs/screenshots/staff.png)
-![Administrator dashboard](docs/screenshots/admin.png)
--->
 
 </details>
 
 <details>
-<summary><strong>Demo video</strong></summary>
+<summary><strong>Borrower UI</strong></summary>
 
-**[Add demo video link]**
+**Borrower home**
+
+![Borrower home](docs/screenshots/borrower-home.png)
+
+**Equipment catalog**
+
+![Equipment catalog](docs/screenshots/02-catalog.png)
+
+**My requests**
+
+![My requests](docs/screenshots/borrower-my-requests.png)
+
+**Step 1 · Choose borrowing dates**
+
+![Step 1 · Choose borrowing dates](docs/screenshots/borrower-request-dates.png)
+
+**Step 2 · Choose available equipment**
+
+![Step 2 · Choose available equipment](docs/screenshots/borrower-request-equipment.png)
+
+**Step 3 · Review request**
+
+![Step 3 · Review request](docs/screenshots/borrower-request-review.png)
+
+**Request submitted and ready for staff review**
+
+![Request submitted and ready for staff review](docs/screenshots/borrower-request-submitted.png)
+
+**Submitted request details**
+
+![Submitted request details](docs/screenshots/04-borrower-request.png)
+
+</details>
+
+<details>
+<summary><strong>Staff UI</strong></summary>
+
+**Overview**
+
+![Staff overview](docs/screenshots/staff-overview.png)
+
+**Requests**
+
+![Staff requests queue](docs/screenshots/staff-requests.png)
+
+**Review a pending request**
+
+![Pending request with Approve and Reject actions](docs/screenshots/staff-request-review.png)
+
+**Inventory**
+
+![Physical equipment inventory](docs/screenshots/staff-inventory.png)
+
+**Equipment catalog management**
+
+![Equipment type management](docs/screenshots/staff-equipment.png)
+
+**Add a unit**
+
+![Add inventory unit](docs/screenshots/staff-add-unit.png)
+
+**Add an equipment type**
+
+![Add equipment type](docs/screenshots/staff-add-equipment-type.png)
+
+</details>
+
+<details>
+<summary><strong>Admin UI</strong></summary>
+
+Administrators can do everything staff can do. They can also manage user accounts and roles, and review the audit log.
+
+**Users**
+
+![Administrator Users page](docs/screenshots/admin-users.png)
+
+**Audit log**
+
+![Administrator Audit log page](docs/screenshots/admin-audit-log.png)
 
 </details>
 
@@ -183,6 +256,9 @@ Sign in as the administrator and create staff and borrower accounts from **Users
 - [Swagger UI](https://localhost/api-docs) · Browse and try API endpoints while Relay is running. For authenticated endpoints, sign in to Relay in the same browser first.
 - [Health check](https://localhost/health) · Check whether the backend is responding.
 
-<!-- Optional screenshot
+<details>
+<summary><strong>Swagger UI screenshot</strong></summary>
+
 ![Relay API endpoints in Swagger UI](docs/screenshots/swagger-ui.png)
--->
+
+</details>
